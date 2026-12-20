@@ -1,0 +1,421 @@
+#!/usr/bin/python3 -I
+"""Local-only aggregate traffic accounting and integrity watchdog. Never stores IPs, keys, or URLs."""
+import datetime as dt
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import subprocess
+import sys
+
+os.umask(0o077)
+os.environ['PATH'] = '/usr/sbin:/usr/bin:/sbin:/bin'
+os.environ['LC_ALL'] = 'C'
+
+MANIFEST_PATH = Path(os.environ.get('SVP_MANIFEST', '/etc/svp/manifest.json'))
+ROOT = Path('/var/lib/svp-watch')
+STATE = ROOT / 'state.json'
+BASE = Path('/etc/svp-watch.json')
+PANEL = '/usr/local/sbin/svp-panel'
+BOOT_DIR = Path('/boot')
+VULN_DIR = Path('/sys/devices/system/cpu/vulnerabilities')
+
+
+def load_manifest():
+    if not MANIFEST_PATH.is_file():
+        return {
+            'public_iface': 'eth0',
+            'wg_iface': 'wg0',
+            'devices': [],
+            'dashboard': {'enabled': False},
+        }
+    data = json.loads(MANIFEST_PATH.read_text(encoding='utf-8'))
+    data.setdefault('public_iface', 'eth0')
+    data.setdefault('wg_iface', 'wg0')
+    data.setdefault('devices', [])
+    data.setdefault('dashboard', {'enabled': False})
+    return data
+
+
+def utcday(now):
+    return dt.datetime.fromtimestamp(now, dt.timezone.utc).date().isoformat()
+
+
+def advance(old, now, boot, counters, checks, failures, device_ids=None, iface_key='eth0'):
+    same = old.get('boot') == boot
+    allowed_devices = set(device_ids or ())
+    totals = {
+        name: pair
+        for name, pair in old.get('totals', {}).items()
+        if name in allowed_devices
+    }
+    deltas = {}
+    reset = False
+    for name, pair in counters.items():
+        last = old.get('raw', {}).get(name, [0, 0])
+        reset_pair = same and any(n < p for n, p in zip(pair, last))
+        reset |= reset_pair
+        delta = [n - p if same and not reset_pair else n for n, p in zip(pair, last)]
+        totals[name] = [n + p for n, p in zip(delta, old.get('totals', {}).get(name, [0, 0]))]
+        deltas[name] = delta
+
+    days = {d: v for d, v in old.get('days', {}).items() if d >= utcday(now - 36 * 86400)}
+    today = utcday(now)
+    days[today] = [n + p for n, p in zip(deltas[iface_key], days.get(today, [0, 0]))]
+    events = [e for e in old.get('events', []) if e['at'] > now - 7 * 86400]
+
+    def record(code, n=1):
+        events.append(dict(at=now, code=code, count=n))
+
+    previous = old.get('checks', {})
+    for key, val in checks.items():
+        if previous.get(key) != val:
+            if val != 'ok':
+                record(key)
+            elif key in previous:
+                record(key + '_ok')
+
+    if failures > 0:
+        record('login', failures)
+
+    gap = now - old.get('saved', now)
+    if old and (gap > 180 or not same or reset):
+        record('gap')
+
+    window = []
+    if same and not reset and 0 <= gap <= 300:
+        window = [row for row in old.get('window', []) if 0 <= now - row[0] <= 300]
+
+    net = sum(totals[iface_key])
+    client_keys = set(allowed_devices) | {'reality'}
+    clients = sum(sum(totals.get(name, ())) for name in client_keys)
+
+    # Evaluate all recent window anchors so a busy period cannot mask a later idle traffic spike.
+    idle = any(net - n >= 100_000_000 and clients - c < 1_000_000 for _, n, c in window)
+    surge = bool(window and net - window[0][1] >= 2_000_000_000)
+    alarm = 'unmatched' if idle else 'traffic' if surge else ''
+    if alarm and alarm != old.get('alarm'):
+        record(alarm)
+    if not window or now - window[-1][0] >= 5:
+        window.append([now, net, clients])
+
+    def count(*codes):
+        return sum(e['count'] for e in events if e['at'] > now - 86400 and e['code'] in codes)
+
+    counts = dict(
+        login=count('login') if failures >= 0 else -1,
+        peer=count('peers'),
+        config=count('config'),
+        traffic=count('traffic', 'unmatched'),
+    )
+    return dict(
+        saved=now,
+        since=old.get('since', now),
+        boot=boot,
+        raw=counters,
+        totals=totals,
+        days=days,
+        window=window,
+        alarm=alarm,
+        checks=checks,
+        counts=counts,
+        events=events[-10080:],
+    )
+
+
+def call(*args):
+    return subprocess.run(args, capture_output=True, text=True, check=True, timeout=4).stdout.strip()
+
+
+def digest(items):
+    return hashlib.sha256(json.dumps(items, sort_keys=True).encode('utf-8')).hexdigest()
+
+
+def files(paths):
+    return {
+        str(p): hashlib.sha256(p.read_bytes()).hexdigest() if p.is_file() else None
+        for p in map(Path, paths)
+    }
+
+
+def peer_ids(wg_iface='wg0'):
+    return sorted(digest(key) for key in call('wg', 'show', wg_iface, 'peers').splitlines() if key)
+
+
+def static_tcp_rules(rules):
+    # `nft -t` omits dynamic set elements but still prints live occupancy (`# count N`).
+    return re.sub(r'(?m)^([ \t]*size [0-9]+)[ \t]+# count [0-9]+$', r'\1', rules)
+
+
+def signatures(manifest=None):
+    m = manifest if manifest is not None else load_manifest()
+    wg_iface = m.get('wg_iface', 'wg0')
+    ssh = files([
+        '/root/.ssh/authorized_keys',
+        '/etc/ssh/svp-panel.keys',
+        '/etc/ssh/sshd_config',
+        *sorted(Path('/etc/ssh/sshd_config.d').glob('*.conf')),
+    ])
+
+    def live(*args):
+        try:
+            return call(*args)
+        except subprocess.SubprocessError:
+            return 'unavailable'
+
+    wg = sorted(live('wg', 'show', wg_iface, 'allowed-ips').splitlines())
+    firewall = [
+        live('nft', '-s', 'list', 'table', 'inet', 'svp'),
+        static_tcp_rules(live('nft', '-s', '-t', 'list', 'table', 'inet', 'svp_tcp')),
+        sorted(live('nft', 'list', 'tables').splitlines()),
+        live('wg', 'show', wg_iface, 'listen-port'),
+    ]
+    tracked = [
+        f'/etc/wireguard/{wg_iface}.conf',
+        '/etc/nftables.conf',
+        '/etc/sysctl.d/95-svp-network.conf',
+        '/etc/sysctl.d/99-svp-bbr.conf',
+        '/etc/svp/manifest.json',
+        '/etc/svp-panel.sha256',
+        PANEL,
+        '/usr/local/sbin/svp-watch',
+        '/etc/systemd/system/svp-watch.service',
+        '/etc/systemd/system/svp-watch.timer',
+        '/etc/svp-tcp.nft',
+        '/etc/svp-reality/config.json',
+        '/etc/svp-local-tls/nginx.conf',
+        '/etc/svp-local-tls/server.pem',
+        '/etc/svp-local-tls/server.key',
+        '/etc/systemd/system/svp-reality.service',
+        '/etc/systemd/system/svp-local-tls.service',
+        '/usr/local/libexec/svp-sing-box',
+        '/usr/local/libexec/svp-users',
+        '/usr/local/libexec/svp-meter',
+        '/etc/systemd/system/svp-meter.service',
+        '/etc/svp-meter.key',
+    ]
+    if (m.get('dashboard') or {}).get('enabled'):
+        tracked.extend([
+            '/usr/local/libexec/svp-dashboard/server.py',
+            '/usr/local/libexec/svp-dashboard/index.html',
+            '/etc/systemd/system/svp-dashboard.service',
+        ])
+    config = files(tracked)
+    return dict(
+        ssh=digest(ssh),
+        peers=digest(wg),
+        exposure=digest(firewall),
+        config=digest([ssh, wg, firewall, config]),
+    )
+
+
+def updates(now):
+    stamp = Path('/var/lib/apt/periodic/unattended-upgrades-stamp')
+    if call('systemctl', 'show', 'apt-daily-upgrade.service', '-p', 'Result', '--value') != 'success':
+        return 'failed'
+    if call('systemctl', 'show', 'apt-daily-upgrade.timer', '-p', 'ActiveState', '--value') != 'active':
+        return 'failed'
+    if not stamp.exists():
+        return 'unknown'
+    log = Path('/var/log/unattended-upgrades/unattended-upgrades.log')
+    if log.is_file():
+        with log.open('rb') as f:
+            f.seek(max(0, log.stat().st_size - 65536))
+            tail = f.read().split(b'Starting unattended upgrades script')[-1]
+        if b' ERROR ' in tail:
+            return 'failed'
+    return 'stale' if now - stamp.stat().st_mtime > 172800 else 'ok'
+
+
+def kernel(boot_dir=None, running_release=None):
+    bdir = Path(boot_dir) if boot_dir is not None else BOOT_DIR
+    running = running_release if running_release is not None else os.uname().release
+    prefix = 'vmlinuz-'
+    for p in bdir.glob('vmlinuz-*'):
+        if not p.is_file():
+            continue
+        ver = p.name[len(prefix):]
+        if not ver or ver == running:
+            continue
+        res = subprocess.run(
+            ['dpkg', '--compare-versions', ver, 'gt', running],
+            timeout=2,
+            capture_output=True,
+        )
+        if res.returncode == 0:
+            return 'pending'
+    return 'ok' if (bdir / (prefix + running)).exists() else 'unknown'
+
+
+def microcode(vuln_dir=None):
+    vdir = Path(vuln_dir) if vuln_dir is not None else VULN_DIR
+    if not vdir.is_dir():
+        return 'unknown'
+    entries = [p for p in vdir.iterdir() if p.is_file()]
+    if not entries:
+        return 'unknown'
+    for p in entries:
+        try:
+            text = p.read_text(encoding='utf-8', errors='ignore')
+        except OSError:
+            continue
+        if 'Vulnerable' in text and 'no microcode' in text.lower():
+            return 'pending'
+    return 'ok'
+
+
+def assess(verified, now, manifest=None):
+    checks = dict(
+        ssh='unknown',
+        peers='unknown',
+        exposure='unknown',
+        config='unknown',
+        updates='unknown',
+        backup='unknown',
+        microcode='unknown',
+        kernel='unknown',
+    )
+    try:
+        baseline = json.loads(BASE.read_text(encoding='utf-8'))
+        for k, v in signatures(manifest).items():
+            checks[k] = 'ok' if baseline.get(k) == v else 'change'
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    if not verified:
+        checks['config'] = 'change'
+    for key, read in [
+        ('updates', lambda: updates(now)),
+        ('kernel', kernel),
+        ('microcode', microcode),
+    ]:
+        try:
+            checks[key] = read()
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return checks
+
+
+def logins(start, end):
+    if start >= end:
+        return 0
+    # Only count failed authentications; never store journal lines or remote IPs.
+    try:
+        res = subprocess.run(
+            [
+                'journalctl', '-q', '-u', 'ssh.service',
+                '--since=@' + str(start),
+                '--until=@' + str(end - 1) + '.999999',
+                '--no-pager', '-o', 'cat',
+                '--grep=^Failed (password|publickey|keyboard-interactive|none) ',
+            ],
+            timeout=4,
+            capture_output=True,
+        )
+        if res.returncode == 0:
+            return len(res.stdout.splitlines())
+        if res.returncode == 1 and not res.stderr:
+            return 0
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return -1
+
+
+def counter_bytes(name):
+    data = json.loads(call('nft', '-j', 'list', 'counter', 'inet', 'svp_tcp', name))
+    return next(item['counter']['bytes'] for item in data['nftables'] if 'counter' in item)
+
+
+def collect(s):
+    manifest = load_manifest()
+    iface = manifest['public_iface']
+    wg_iface = manifest['wg_iface']
+    device_ids = [d['id'] if isinstance(d, dict) else str(d) for d in manifest.get('devices') or []]
+
+    with (ROOT / 'lock').open('a', encoding='utf-8') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        old = json.loads(STATE.read_text(encoding='utf-8')) if STATE.exists() else {}
+        now = s['now']
+        if now < old.get('saved', 0):
+            raise ValueError('clock moved backwards')
+        counters = {
+            iface: [s['rx'], s['tx']],
+            'reality': [counter_bytes('proxy_in'), counter_bytes('proxy_out')],
+        }
+        checks = assess(s['verified'], now, manifest=manifest)
+        since = old.get('loginCursor', now)
+        failures = logins(since, now)
+        new = advance(
+            old,
+            now,
+            Path('/proc/sys/kernel/random/boot_id').read_text(encoding='utf-8').strip(),
+            counters,
+            checks,
+            failures,
+            device_ids=device_ids,
+            iface_key=iface,
+        )
+        new['loginCursor'] = now if failures >= 0 else since
+        seen = {k: v for k, v in old.get('seen', {}).items() if v > now - 86400}
+        try:
+            known = json.loads(BASE.read_text(encoding='utf-8'))['known']
+            for key in peer_ids(wg_iface):
+                if key not in known:
+                    seen[key] = now
+            new['counts']['unknown'] = len(seen)
+        except (OSError, KeyError, ValueError, subprocess.SubprocessError):
+            new['counts']['unknown'] = -1
+        new['seen'] = seen
+        tmp = STATE.with_suffix('.new')
+        tmp.write_text(json.dumps(new, separators=(',', ':')), encoding='utf-8')
+        tmp.replace(STATE)
+        return public(new)
+
+
+def public(data):
+    audit = {k: data[k] for k in ['since', 'saved', 'checks', 'counts', 'alarm']}
+    audit['backup'] = None
+    recent = data['events'][-48:]
+    audit['latest'] = {e['code']: e['at'] for e in data['events']}
+    audit['events'] = recent[::-1]
+    return audit, data['days'], data['totals']
+
+
+def write_baseline(force=False):
+    panel = runpy.run_path(PANEL)
+    manifest = load_manifest()
+    if force:
+        panel['BASELINE_PATH'].write_text(panel['fingerprint'](manifest) + '\n', encoding='utf-8')
+    else:
+        if BASE.exists() or panel['fingerprint'](manifest) != panel['BASELINE_PATH'].read_text(encoding='utf-8').strip():
+            raise SystemExit(1)
+    payload = dict(signatures(manifest), known=peer_ids(manifest['wg_iface']))
+    tmp = BASE.with_suffix('.new')
+    tmp.write_text(json.dumps(payload, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    os.chmod(tmp, 0o600)
+    tmp.replace(BASE)
+
+
+if __name__ == '__main__':
+    if sys.argv[1:] == ['baseline']:
+        write_baseline(force=False)
+    elif sys.argv[1:] == ['--refresh-baseline']:
+        write_baseline(force=True)
+    elif len(sys.argv) == 1:
+        panel = runpy.run_path(PANEL)
+        manifest = panel['load_manifest']()
+        device_ids = tuple(d['id'] for d in manifest['devices'])
+        with open(panel['LOCK_PATH'], 'a', encoding='utf-8') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            blocked = {
+                n
+                for n in device_ids
+                if panel['STATE_PATH'].exists()
+                and '# ' + n in panel['STATE_PATH'].read_text(encoding='utf-8').splitlines()
+            }
+            if not panel['snapshot'](blocked, manifest).get('audit'):
+                raise SystemExit(1)
+    else:
+        raise SystemExit(64)

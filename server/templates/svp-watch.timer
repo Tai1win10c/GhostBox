@@ -1,0 +1,10 @@
+[Unit]
+Description=Run GhostBox integrity check every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=60s
+AccuracySec=2s
+
+[Install]
+WantedBy=timers.target

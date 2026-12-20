@@ -1,0 +1,23 @@
+[Unit]
+Description=GhostBox Tailscale-Only Web Dashboard
+After=network-online.target tailscaled.service svp-reality.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+Environment=SVP_DASHBOARD_PORT=8787
+ExecStart=/usr/bin/python3 -I /usr/local/libexec/svp-dashboard/server.py
+Restart=on-failure
+RestartSec=3
+UMask=0077
+ProtectHome=true
+PrivateTmp=true
+IPAddressDeny=any
+IPAddressAllow=localhost
+MemoryMax=64M
+StandardOutput=null
+
+[Install]
+WantedBy=multi-user.target

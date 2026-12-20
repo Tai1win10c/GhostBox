@@ -1,0 +1,163 @@
+#!/usr/bin/python3 -I
+"""Consume sing-box 1.14+ daemon.StartedService/SubscribeConnections locally without logging destinations."""
+import http.client
+import json
+import os
+from pathlib import Path
+import re
+import threading
+import time
+
+MANIFEST_PATH = Path(os.environ.get('SVP_MANIFEST', '/etc/svp/manifest.json'))
+STATE_PATH = Path('/var/lib/svp-meter/usage.json')
+DEVICE_ID_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,23}$')
+RESERVED_IDS = frozenset({'admin', 'root', 'all', 'eth0', 'reality'})
+
+lock = threading.Lock()
+active = {}
+ready = False
+names = ()
+totals = {}
+
+
+def load_device_names(manifest_path=None):
+    path = Path(manifest_path) if manifest_path is not None else MANIFEST_PATH
+    data = json.loads(path.read_text(encoding='utf-8'))
+    out = []
+    for item in data.get('devices') or []:
+        dev_id = item['id'] if isinstance(item, dict) else str(item)
+        if not DEVICE_ID_RE.fullmatch(dev_id) or dev_id in RESERVED_IDS or dev_id in out:
+            raise ValueError(f'invalid device id: {dev_id}')
+        out.append(dev_id)
+    if not out:
+        raise ValueError('empty device list in manifest')
+    return tuple(out)
+
+
+def fields(data):
+    """Minimal protobuf wire decoder (varint + length-delimited fields only)."""
+    pos = 0
+
+    def integer():
+        nonlocal pos
+        value = 0
+        for shift in range(0, 70, 7):
+            b = data[pos]
+            pos += 1
+            value |= (b & 127) << shift
+            if b < 128:
+                return value
+        raise ValueError('malformed varint')
+
+    while pos < len(data):
+        tag = integer()
+        kind = tag & 7
+        if kind == 0:
+            value = integer()
+        elif kind == 2:
+            size = integer()
+            value = data[pos:pos + size]
+            pos += size
+            if len(value) != size:
+                raise ValueError('truncated length-delimited field')
+        else:
+            raise ValueError(f'unsupported wire type {kind}')
+        yield tag >> 3, value
+
+
+def event(msg, initial):
+    e = dict(fields(msg))
+    key = e[2]
+    kind = e.get(1, 0)
+    if kind == 1:
+        if key in active:
+            name, pair = active[key]
+            for i in range(2):
+                delta = e.get(i + 4, 0)
+                pair[i] += delta
+                totals[name][i] += delta
+        return
+    old = active.pop(key, None)
+    c = dict(fields(e.get(3, b'')))
+    name = c.get(10, b'').decode('utf-8', errors='ignore')
+    if name not in names or c.get(2) not in (b'tcp4', b'tcp6'):
+        return
+    pair = [c.get(16, 0), c.get(17, 0)]
+    if not initial:
+        for i in range(2):
+            totals[name][i] += max(0, pair[i] - (old[1][i] if old else 0))
+    if kind == 0 and not c.get(13):
+        active[key] = (name, pair)
+
+
+def save():
+    with lock:
+        online = sorted({v[0] for v in active.values()})
+        body = json.dumps(dict(saved=int(time.time()), ready=ready, online=online, totals=totals))
+    tmp = STATE_PATH.with_suffix('.tmp')
+    tmp.write_text(body, encoding='utf-8')
+    tmp.replace(STATE_PATH)
+
+
+def stream():
+    global ready
+    secret = (Path(os.environ['CREDENTIALS_DIRECTORY']) / 'key').read_text(encoding='utf-8').strip()
+    port = int(os.environ['METER_PORT'])
+    h = http.client.HTTPConnection('127.0.0.1', port, timeout=6)
+    h.request(
+        'POST',
+        '/daemon.StartedService/SubscribeConnections',
+        bytes(5),
+        {
+            'Content-Type': 'application/grpc-web+proto',
+            'X-Grpc-Web': '1',
+            'Authorization': 'Bearer ' + secret,
+        },
+    )
+    r = h.getresponse()
+    if r.status != 200:
+        raise ValueError(f'unexpected status {r.status}')
+    h.sock.settimeout(None)
+    while True:
+        header = r.read(5)
+        if len(header) != 5 or header[0] != 0:
+            raise EOFError('stream ended')
+        size = int.from_bytes(header[1:], 'big')
+        if size > 8_388_608:
+            raise ValueError('frame too large')
+        data = r.read(size)
+        if len(data) != size:
+            raise EOFError('short frame read')
+        messages = list(fields(data))
+        initial = (2, 1) in messages
+        with lock:
+            if initial:
+                active.clear()
+                ready = True
+            for field, value in messages:
+                if field == 1:
+                    event(value, initial)
+
+
+def main():
+    global names, totals, ready
+    names = load_device_names()
+    existing = {}
+    if STATE_PATH.exists():
+        try:
+            existing = json.loads(STATE_PATH.read_bytes()).get('totals') or {}
+        except (OSError, ValueError):
+            existing = {}
+    totals = {n: list(existing.get(n, [0, 0]))[:2] for n in names}
+    worker = threading.Thread(target=stream, daemon=True)
+    worker.start()
+    while worker.is_alive():
+        save()
+        worker.join(3)
+    ready = False
+    save()
+    raise SystemExit(1)
+
+
+if __name__ == '__main__':
+    main()

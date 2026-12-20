@@ -1,0 +1,76 @@
+#!/usr/bin/python3 -I
+"""Build active sing-box client configuration from root-owned config, manifest, and pause state."""
+import json
+import os
+from pathlib import Path
+import pwd
+import re
+import tempfile
+
+MANIFEST_PATH = Path(os.environ.get('SVP_MANIFEST', '/etc/svp/manifest.json'))
+PAUSE_PATH = Path('/etc/svp-pause.nft')
+CONFIG_PATH = Path('/etc/svp-reality/config.json')
+ACTIVE_PATH = Path('/run/svp-reality/active.json')
+PROXY_USER = 'svp-reality'
+
+DEVICE_ID_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,23}$')
+RESERVED_IDS = frozenset({'admin', 'root', 'all', 'eth0', 'reality'})
+
+
+def load_devices(manifest_path=None):
+    path = Path(manifest_path) if manifest_path is not None else MANIFEST_PATH
+    data = json.loads(path.read_text(encoding='utf-8'))
+    raw = data.get('devices') or []
+    ids = []
+    for item in raw:
+        dev_id = item['id'] if isinstance(item, dict) else str(item)
+        if not DEVICE_ID_RE.fullmatch(dev_id) or dev_id in RESERVED_IDS or dev_id in ids:
+            raise ValueError(f'invalid or duplicate device id: {dev_id}')
+        ids.append(dev_id)
+    if not ids:
+        raise ValueError('manifest must contain at least one device')
+    return tuple(ids), bool(data.get('dual_stack', False))
+
+
+def build_active_config(config_data, device_ids, blocked, expected_inbounds=None):
+    inbounds = config_data.get('inbounds') or []
+    if expected_inbounds is not None and len(inbounds) != expected_inbounds:
+        raise ValueError(f'expected {expected_inbounds} inbound(s), got {len(inbounds)}')
+    expected_set = set(device_ids)
+    for inbound in inbounds:
+        users = inbound.get('users') or []
+        ids = inbound.get('tls', {}).get('reality', {}).get('short_id') or []
+        if len(ids) != len(users) or {u.get('name') for u in users} != expected_set:
+            raise ValueError('unexpected device list in sing-box config')
+        inbound['users'] = [u for u in users if u['name'] not in blocked]
+        inbound['tls']['reality']['short_id'] = [
+            sid for user, sid in zip(users, ids) if user['name'] not in blocked
+        ]
+    return config_data
+
+
+def main():
+    device_ids, dual_stack = load_devices()
+    expected_inbounds = 2 if dual_stack else 1
+    valid_markers = {'# ' + name for name in device_ids}
+    blocked = set()
+    if PAUSE_PATH.exists():
+        blocked = {
+            line[2:]
+            for line in PAUSE_PATH.read_text(encoding='utf-8').splitlines()
+            if line in valid_markers
+        }
+    config = json.loads(CONFIG_PATH.read_text(encoding='utf-8'))
+    build_active_config(config, device_ids, blocked, expected_inbounds=expected_inbounds)
+
+    account = pwd.getpwnam(PROXY_USER)
+    with tempfile.NamedTemporaryFile('w', dir=ACTIVE_PATH.parent, delete=False, encoding='utf-8') as f:
+        json.dump(config, f)
+        os.fchown(f.fileno(), account.pw_uid, account.pw_gid)
+        os.fchmod(f.fileno(), 0o600)
+        tmp_name = f.name
+    os.replace(tmp_name, ACTIVE_PATH)
+
+
+if __name__ == '__main__':
+    main()

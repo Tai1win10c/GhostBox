@@ -1,0 +1,275 @@
+#!/usr/bin/python3 -I
+"""Restricted SSH ForceCommand entry point. Zero shell expansion or arbitrary client paths."""
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import runpy
+import shutil
+import subprocess
+import time
+
+os.umask(0o077)
+os.environ['PATH'] = '/usr/sbin:/usr/bin:/sbin:/bin'
+
+MANIFEST_PATH = Path(os.environ.get('SVP_MANIFEST', '/etc/svp/manifest.json'))
+STATE_PATH = Path('/etc/svp-pause.nft')
+BASELINE_PATH = Path('/etc/svp-panel.sha256')
+LOCK_PATH = Path('/var/lib/svp-watch/panel.lock')
+REALITY_CONFIG_PATH = Path('/etc/svp-reality/config.json')
+ACTIVE_CONFIG_PATH = Path('/run/svp-reality/active.json')
+METER_USAGE_PATH = Path('/var/lib/svp-meter/usage.json')
+WATCH_SCRIPT_PATH = Path('/usr/local/sbin/svp-watch')
+
+DEVICE_ID_RE = re.compile(r'^[a-z0-9][a-z0-9_-]{0,23}$')
+RESERVED_IDS = frozenset({'admin', 'root', 'all', 'eth0', 'reality'})
+
+
+def load_manifest():
+    data = json.loads(MANIFEST_PATH.read_text(encoding='utf-8'))
+    raw_devices = data.get('devices') or []
+    devices = []
+    seen = set()
+    for item in raw_devices:
+        if isinstance(item, dict):
+            dev_id = str(item.get('id', ''))
+            label = str(item.get('label') or dev_id)
+        else:
+            dev_id = str(item)
+            label = dev_id
+        if not DEVICE_ID_RE.fullmatch(dev_id) or dev_id in RESERVED_IDS or dev_id in seen:
+            raise ValueError(f'invalid or duplicate device id: {dev_id}')
+        seen.add(dev_id)
+        devices.append({'id': dev_id, 'label': label})
+    if not devices:
+        raise ValueError('manifest devices list is empty')
+    data['devices'] = devices
+    data.setdefault('public_iface', 'eth0')
+    data.setdefault('wg_iface', 'wg0')
+    data.setdefault('dual_stack', False)
+    return data
+
+
+def call(*args, data=None):
+    return subprocess.run(
+        args,
+        input=data,
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=5,
+    ).stdout.strip()
+
+
+def pause_rules(blocked, device_ids):
+    """svp-users reads these comment markers before launching the TCP proxy."""
+    return ''.join('# ' + name + '\n' for name in device_ids if name in blocked)
+
+
+def change(blocked, device_ids):
+    tmp = STATE_PATH.with_suffix('.new')
+    tmp.write_text(pause_rules(blocked, device_ids), encoding='utf-8')
+    tmp.replace(STATE_PATH)
+
+
+def active_users_match(blocked, manifest):
+    device_ids = [d['id'] for d in manifest['devices']]
+    expected_inbounds = 2 if manifest.get('dual_stack') else 1
+    config = json.loads(REALITY_CONFIG_PATH.read_text(encoding='utf-8'))
+    active = json.loads(ACTIVE_CONFIG_PATH.read_text(encoding='utf-8'))
+    inbounds = config.get('inbounds') or []
+    if len(inbounds) != expected_inbounds:
+        return False
+    expected_set = set(device_ids)
+    for inbound in inbounds:
+        users = inbound.get('users') or []
+        ids = inbound.get('tls', {}).get('reality', {}).get('short_id') or []
+        if len(users) != len(device_ids) or len(ids) != len(device_ids):
+            return False
+        if {u.get('name') for u in users} != expected_set:
+            return False
+        inbound['users'] = [u for u in users if u['name'] not in blocked]
+        inbound['tls']['reality']['short_id'] = [
+            sid for u, sid in zip(users, ids) if u['name'] not in blocked
+        ]
+    return active == config
+
+
+def fingerprint(manifest=None):
+    m = manifest if manifest is not None else load_manifest()
+    wg_iface = m.get('wg_iface', 'wg0')
+    parts = [
+        call('nft', '-s', 'list', 'table', 'inet', 'svp'),
+        '\n'.join(sorted(call('wg', 'show', wg_iface, 'allowed-ips').splitlines())),
+        Path('/root/.ssh/authorized_keys').read_text(encoding='utf-8'),
+        Path('/etc/ssh/svp-panel.keys').read_text(encoding='utf-8'),
+        Path('/etc/nftables.conf').read_text(encoding='utf-8'),
+        MANIFEST_PATH.read_text(encoding='utf-8'),
+    ]
+    return hashlib.sha256('\n'.join(parts).encode('utf-8')).hexdigest()
+
+
+def snapshot(blocked, manifest=None):
+    m = manifest if manifest is not None else load_manifest()
+    devices = m['devices']
+    device_ids = [d['id'] for d in devices]
+    public_iface = m['public_iface']
+    wg_iface = m['wg_iface']
+    expected_peers = sorted([[m['wg_panel_ip']], [m['wg_admin_ip']]])
+
+    def cpu():
+        t = list(map(int, Path('/proc/stat').read_text(encoding='utf-8').splitlines()[0].split()[1:9]))
+        return sum(t), t[3] + t[4]
+
+    total, idle = cpu()
+    now = int(time.time())
+    mem = {
+        s.split(':')[0]: int(s.split()[1]) * 1024
+        for s in Path('/proc/meminfo').read_text(encoding='utf-8').splitlines()
+        if s.startswith(('MemTotal:', 'MemAvailable:'))
+    }
+    disk = shutil.disk_usage('/')
+    counters = Path('/sys/class/net') / public_iface / 'statistics'
+    try:
+        ips = [row.split()[1:] for row in call('wg', 'show', wg_iface, 'allowed-ips').splitlines()]
+    except subprocess.SubprocessError:
+        ips = []
+
+    clients = [
+        dict(id=d['id'], label=d['label'], paused=d['id'] in blocked, handshake=0, rx=0, tx=0)
+        for d in devices
+    ]
+    try:
+        usage = json.loads(METER_USAGE_PATH.read_bytes())
+        if usage.get('ready') and 0 <= now - usage.get('saved', 0) <= 12:
+            for client in clients:
+                name = client['id']
+                client['online'] = not client['paused'] and name in (usage.get('online') or [])
+                pair = (usage.get('totals') or {}).get(name)
+                if isinstance(pair, list) and len(pair) == 2:
+                    client['upload'], client['download'] = pair[0], pair[1]
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+
+    wg_unit = f'wg-quick@{wg_iface}'
+    services = [
+        'svp-meter.service',
+        wg_unit,
+        'nftables',
+        'vnstat',
+        'apt-daily-upgrade.timer',
+        'svp-watch.timer',
+    ]
+    status = subprocess.run(
+        ['systemctl', 'is-active', *services],
+        text=True,
+        capture_output=True,
+        timeout=4,
+    ).stdout.splitlines()
+    flags = {k: v == 'active' for k, v in zip(services, status)}
+    for service in ('svp-reality.service', 'svp-local-tls.service'):
+        result = subprocess.run(
+            ['systemctl', 'is-active', service],
+            text=True,
+            capture_output=True,
+            timeout=4,
+        )
+        flags[service] = result.stdout.strip() == 'active'
+    flags['svp-watch.timer'] = (
+        flags.get('svp-watch.timer', False)
+        and call('systemctl', 'show', 'svp-watch.service', '-p', 'Result', '--value') == 'success'
+    )
+
+    try:
+        verified = (
+            fingerprint(m) == BASELINE_PATH.read_text(encoding='utf-8').strip()
+            and sorted(ips) == expected_peers
+            and STATE_PATH.read_text(encoding='utf-8') == pause_rules(blocked, device_ids)
+            and active_users_match(blocked, m)
+        )
+    except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError):
+        verified = False
+
+    time.sleep(0.25)
+    total2, idle2 = cpu()
+    s = dict(
+        now=now,
+        uptime=int(float(Path('/proc/uptime').read_text(encoding='utf-8').split()[0])),
+        cpu=100 * (1 - (idle2 - idle) / max(1, total2 - total)),
+        memory=mem['MemTotal'],
+        used=mem['MemTotal'] - mem['MemAvailable'],
+        space=disk.total,
+        occupied=disk.used,
+        rx=int((counters / 'rx_bytes').read_text(encoding='utf-8')),
+        tx=int((counters / 'tx_bytes').read_text(encoding='utf-8')),
+        clients=clients,
+        verified=verified,
+        services=flags,
+        history=None,
+        reboot=Path('/run/reboot-required').exists(),
+        peers=len(ips),
+        node_name=m.get('node_name', ''),
+        public_iface=public_iface,
+    )
+
+    try:
+        audit, days, _ = runpy.run_path(str(WATCH_SCRIPT_PATH))['collect'](s)
+        rows = [dict(date=d, rx=v[0], tx=v[1]) for d, v in sorted(days.items())]
+        s['audit'] = audit
+        s['history'] = dict(
+            days=rows[-7:],
+            ledger=rows,
+            cycle=sum(sum(v) for v in days.values()),
+            since=rows[0]['date'],
+            saved=audit['saved'],
+        )
+        s['verified'] = verified and all(
+            audit['checks'][key] == 'ok' for key in ('config', 'peers', 'exposure', 'ssh')
+        )
+    except (OSError, ValueError, KeyError, IndexError, subprocess.SubprocessError):
+        s['verified'] = False
+    return s
+
+
+def main():
+    manifest = load_manifest()
+    device_ids = tuple(d['id'] for d in manifest['devices'])
+    cmd = os.environ.get('SSH_ORIGINAL_COMMAND', '')
+    actions = {
+        f'{verb} {name}': (verb, name)
+        for name in device_ids
+        for verb in ('pause', 'resume')
+    }
+    if cmd != 'status' and cmd not in actions:
+        raise SystemExit(64)
+
+    with open(LOCK_PATH, 'a', encoding='utf-8') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        blocked = {
+            n
+            for n in device_ids
+            if STATE_PATH.exists() and '# ' + n in STATE_PATH.read_text(encoding='utf-8').splitlines()
+        }
+        if cmd in actions:
+            verb, name = actions[cmd]
+            if not snapshot(blocked, manifest)['verified']:
+                raise SystemExit(65)
+            previous = blocked.copy()
+            try:
+                (blocked.add if verb == 'pause' else blocked.discard)(name)
+                change(blocked, device_ids)
+                call('systemctl', 'restart', 'svp-reality.service')
+                call('systemctl', 'is-active', 'svp-reality.service')
+                if not active_users_match(blocked, manifest):
+                    raise ValueError('active users mismatch')
+            except Exception:
+                change(previous, device_ids)
+                call('systemctl', 'restart', 'svp-reality.service')
+                raise
+        print(json.dumps(snapshot(blocked, manifest)))
+
+
+if __name__ == '__main__':
+    main()

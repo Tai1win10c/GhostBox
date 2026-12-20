@@ -1,0 +1,30 @@
+# Local deployment secrets & overrides (NEVER commit)
+config/deploy.env
+config/*.local.*
+*.key
+*.pem
+*.crt
+*.lcf
+*.mobileconfig
+deployment.json
+ipv6.endpoint
+endpoint.json
+
+# Generated deliveries, backups, and secrets
+delivery/
+backups/
+secrets/
+
+# Build artifacts
+.build/
+dist/
+macos-menubar/.build/
+macos-menubar/dist/
+
+# Python & OS clutter
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+*.swp
+*.tmp

@@ -1,0 +1,16 @@
+Host svp
+  HostName @VPS_IPV4@
+  User root
+  IdentityFile @PROFILE_DIR@/admin
+  IdentitiesOnly yes
+  IdentityAgent none
+  BatchMode yes
+  StrictHostKeyChecking yes
+  HostKeyAlgorithms ssh-ed25519
+  UserKnownHostsFile @PROFILE_DIR@/known_hosts
+  ConnectTimeout 10
+  ServerAliveInterval 15
+  ProxyCommand @PROFILE_DIR@/connect
+  ControlMaster auto
+  ControlPersist 45s
+  ControlPath @PROFILE_DIR@/mux

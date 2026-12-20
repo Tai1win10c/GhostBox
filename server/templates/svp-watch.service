@@ -1,0 +1,18 @@
+[Unit]
+Description=GhostBox integrity audit and aggregate accounting
+After=wg-quick@@WG_IFACE@.service nftables.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/svp-watch
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/var/lib/svp-watch
+PrivateTmp=yes
+RestrictAddressFamilies=AF_UNIX AF_NETLINK
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+TimeoutStartSec=30

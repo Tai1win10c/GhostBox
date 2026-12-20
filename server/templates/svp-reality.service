@@ -1,0 +1,34 @@
+[Unit]
+Description=GhostBox Proxy (VLESS + REALITY + Vision)
+After=network-online.target nftables.service svp-local-tls.service
+Wants=network-online.target
+Requires=nftables.service svp-local-tls.service
+
+[Service]
+User=svp-reality
+Group=svp-reality
+RuntimeDirectory=svp-reality
+RuntimeDirectoryMode=0700
+ExecStartPre=+/usr/local/libexec/svp-users
+ExecStartPre=/usr/local/libexec/svp-sing-box check -c /run/svp-reality/active.json
+ExecStart=/usr/local/libexec/svp-sing-box run -c /run/svp-reality/active.json
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=3s
+CapabilityBoundingSet=
+NoNewPrivileges=true
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+LimitNOFILE=8192
+MemoryMax=256M
+StandardOutput=null
+
+[Install]
+WantedBy=multi-user.target
