@@ -29,6 +29,9 @@ GhostBox splits the VPS into **two strictly isolated planes**:
    - Client workstations connect via `client/wg-dualstack-proxy.py` (rootless userspace `sing-box` WireGuard SSH `ProxyCommand`):
      - Passes configuration over an anonymous pipe (`/dev/fd/<n>`) so WireGuard private keys never hit disk as temporary files;
      - Automatically prefers IPv6 when a scoped route exists and seamlessly falls back to IPv4 after a 3.5-second SSH banner timeout without generating redundant preauth probe logs.
+   - **Optional Tailscale Serve Hardening (`tailscale0` TCP `443` Only)**:
+     - When the optional private Web Dashboard is enabled, `nftables` restricts inbound `tailscale0` traffic strictly to `iifname "tailscale0" tcp dport 443 counter accept` plus `udp dport 41641 counter accept` (for direct P2P WireGuard traversal).
+     - `tailscale set --ssh=false` is enforced so SSH remains exclusively over the dedicated `wg0` WireGuard tunnel (`10.88.27.x` or custom subnet), never exposed on `tailscale0`.
 
 ---
 

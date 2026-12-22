@@ -8,6 +8,7 @@ struct ProfileConfig: Decodable {
     var defaultResetDay: Int = 1
     var loonNodeName: String? = nil
     var consoleURL: String? = nil
+    var dashboardURL: String? = nil
     var deviceLabels: [String: String] = [
         "mac": "Primary Mac",
         "iphone": "iPhone",
@@ -25,6 +26,19 @@ struct ProfileConfig: Decodable {
               let host = url.host,
               !host.isEmpty else { return nil }
         return url
+    }
+
+    var validatedDashboardURL: URL? {
+        let raw = ProcessInfo.processInfo.environment["SVP_DASHBOARD_URL"] ?? dashboardURL
+        guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !trimmed.isEmpty,
+              let url = URL(string: trimmed),
+              let scheme = url.scheme?.lowercased(),
+              let host = url.host?.lowercased(),
+              !host.isEmpty else { return nil }
+        if scheme == "https" { return url }
+        if scheme == "http" && (host == "127.0.0.1" || host == "localhost") { return url }
+        return nil
     }
 
     static var panelFolder: URL {

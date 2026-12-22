@@ -44,16 +44,17 @@ flowchart LR
         WG["wg0 (WireGuard)\nManagement Only · No Forward / No NAT"]
         SSHD["sshd (Tunnel-Only)\nadmin Key / panel Restricted ForceCommand"]
         Watch["svp-watch (Every 60s)\nDual-Layer SHA-256 Tamper Watchdog"]
-        Dash["Optional: svp-dashboard\n127.0.0.1:8787\nTailscale Serve Identity Allowlist"]
+        Dash["Optional: svp-dashboard\n127.0.0.1:8787 · 30s Ping Monitor\nTailscale Serve TCP 443 Only"]
     end
 
     ProxyApp -->|"VLESS + REALITY + Vision\n(IPv4 / IPv6 Dual-Stack)"| P1 --> SB
     SB -->|"Unauthenticated / Probe Fallback"| Nginx
     SB -.->|"Aggregate Per-Device Bytes Only"| Meter
     AdminSSH -->|"IPv6-First / 3.5s IPv4 Fallback"| P2 --> WG --> SSHD
-    MenuBar --> AdminSSH
+    MenuBar -->|"Primary: Tailscale HTTPS\nFailover: WG + SSH"| Dash
+    MenuBar -.->|"WG Rescue Fallback"| AdminSSH
     SSHD -->|"svp-panel (status / pause / resume)"| Watch
-    Browser -->|"Tailscale Serve HTTPS\n(Funnel Disabled)"| Dash --> SSHD
+    Browser -->|"Tailscale Serve HTTPS\n(tailscale0 443 Only · Funnel Off)"| Dash --> SSHD
 ```
 
 ---
@@ -78,11 +79,13 @@ flowchart LR
    - Supports **IPv4 + IPv6 dual-stack** or **IPv4-only** VPSs, auto-detects primary NIC (`eth0`, `ens3`, `enp1s0`, etc.), and runs on Ubuntu 22.04/24.04/26.04 and Debian 12/13 (`amd64` / `arm64`).
    - Supports 1–16 custom devices, each with an isolated `UUID` and `short_id` for instant per-device pause/resume or credential rotation.
    - Cross-platform (macOS + Linux) rootless `client/wg-dualstack-proxy.py` SSH `ProxyCommand` passing WireGuard keys strictly via anonymous pipe (`/dev/fd/<n>` — zero temp key files on disk), preferring IPv6 with 3.5s SSH banner fallback to IPv4.
-2. **Optional Module 1: Tailscale-Only Web Dashboard** — `dashboard/` + `scripts/enable-tailscale-dashboard.sh`
-   - Binds strictly to `127.0.0.1:8787` (`MemoryMax=64M`), served privately via `tailscale serve` HTTPS (verifies Funnel is OFF).
-   - Enforces `Tailscale-User-Login` email allowlist, `X-Svp-Action: 1` CSRF header, same-origin validation, zero external CDN/JS dependencies, dark/light themes, and a built-in **`EN / 繁中`** UI toggle.
-3. **Optional Module 2: macOS Native MenuBar App (`VPSMonitor`)** — `macos-menubar/`
-   - Native SwiftUI `MenuBarExtra` app (macOS 14+) showing real-time status, monthly quota & official billing calibration, integrity alerts, macOS notifications, and one-click per-device pause/resume.
+2. **Optional Module 1: Tailscale-Only Web Dashboard (Bento v2)** — `dashboard/` + `scripts/enable-tailscale-dashboard.sh`
+   - Binds strictly to `127.0.0.1:8787` (`MemoryMax=64M`), served privately via `tailscale serve` HTTPS with `nftables` restricting `tailscale0` strictly to **TCP `443` only** (`tailscale set --ssh=false`, Funnel OFF).
+   - Built-in 30-second multi-carrier ICMP Ping & packet-loss monitor (60-minute ring buffer, interactive SVG chart & loss bars, configurable via `SVP_PING_TARGETS_JSON`), live RTT badge, dual-color RX/TX quota bar, and collapsible Ops/Tailnet/Security drawer.
+   - Enforces `Tailscale-User-Login` email allowlist (via `manifest.json` or `SVP_ALLOWED_TS_LOGINS` / `SVP_ALLOWED_TS_HOST` env overrides), `X-Svp-Action: 1` CSRF header, same-origin validation, zero external CDN/JS dependencies, dark/light themes, and a built-in **`EN / 繁中`** UI toggle.
+3. **Optional Module 2: macOS Native MenuBar App (`VPSMonitor` v2)** — `macos-menubar/`
+   - Native SwiftUI `MenuBarExtra` app (macOS 14+) with a 4-tab compact Bento UI (`Overview`, `Routes`, `Traffic`, `Security`), SwiftUI `Charts` return-route latency & packet-loss graphs, Tailnet topology badges (`443 Only`, `Auto-Update`), monthly quota calibration, integrity alerts, and one-click per-device pause/resume.
+   - Supports **dual-channel automatic failover**: prefers low-latency private Tailscale Serve HTTPS (when `dashboardURL` is configured in `profile.json` or `SVP_DASHBOARD_URL`) and automatically falls back to the out-of-band `WireGuard + SSH` rescue channel.
 4. **AI Agent Playbook** — `AGENTS.md` ([繁體中文](AGENTS.zh-TW.md))
    - Drop this repository into Antigravity, Claude Code, Gemini CLI, or Codex for guided deployment, routine Check A/B audits, controlled monthly updates, and troubleshooting within strict security guardrails.
 

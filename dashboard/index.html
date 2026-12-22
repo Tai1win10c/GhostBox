@@ -6,297 +6,464 @@
 <title>GhostBox · Operations &amp; Proxy Console</title>
 <style>
   :root {
-    --bg: #0b0d12;
-    --bg-elev: #121620;
-    --bg-card: #151a26;
-    --bg-card-hover: #1a2030;
-    --bg-muted: rgba(255,255,255,0.04);
-    --border: rgba(255,255,255,0.08);
-    --border-strong: rgba(255,255,255,0.15);
-    --text: #eef1f7;
-    --text-2: #9ba5b8;
-    --text-3: #687388;
+    --bg: #090b10;
+    --bg-canvas: radial-gradient(1100px 460px at 14% -10%, rgba(56,189,248,0.08), transparent 60%),
+                 radial-gradient(860px 420px at 88% -12%, rgba(139,92,246,0.07), transparent 60%),
+                 #090b10;
+    --bg-elev: #131824;
+    --bg-card: #10141d;
+    --bg-card-hover: #151b28;
+    --bg-muted: rgba(255,255,255,0.035);
+    --bg-track: rgba(255,255,255,0.07);
+    --border: rgba(255,255,255,0.075);
+    --border-strong: rgba(255,255,255,0.16);
+    --inset-highlight: inset 0 1px 0 rgba(255,255,255,0.055);
+    --text: #f1f5f9;
+    --text-2: #94a3b8;
+    --text-3: #64748b;
     --green: #10b981;
-    --green-bg: rgba(16,185,129,0.12);
+    --green-bg: rgba(16,185,129,0.13);
+    --green-bd: rgba(16,185,129,0.28);
     --amber: #f59e0b;
     --amber-bg: rgba(245,158,11,0.14);
+    --amber-bd: rgba(245,158,11,0.3);
     --red: #ef4444;
     --red-bg: rgba(239,68,68,0.14);
-    --blue: #3b82f6;
-    --blue-bg: rgba(59,130,246,0.14);
-    --purple: #8b5cf6;
-    --radius: 14px;
-    --radius-sm: 10px;
-    --shadow: 0 8px 30px rgba(0,0,0,0.32);
+    --red-bd: rgba(239,68,68,0.3);
+    --blue: #38bdf8;
+    --blue-deep: #3b82f6;
+    --blue-bg: rgba(56,189,248,0.13);
+    --blue-bd: rgba(56,189,248,0.28);
+    --purple: #a78bfa;
+    --radius: 12px;
+    --radius-sm: 9px;
+    --shadow: 0 6px 24px rgba(0,0,0,0.34);
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
     --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
     --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang TC", "Helvetica Neue", system-ui, sans-serif;
   }
   [data-theme="light"] {
-    --bg: #f3f5f9;
+    --bg: #f4f6fa;
+    --bg-canvas: radial-gradient(1000px 440px at 14% -10%, rgba(59,130,246,0.07), transparent 60%),
+                 radial-gradient(760px 380px at 88% -12%, rgba(139,92,246,0.06), transparent 60%),
+                 #f4f6fa;
     --bg-elev: #ffffff;
     --bg-card: #ffffff;
     --bg-card-hover: #f8fafc;
-    --bg-muted: rgba(15,23,42,0.04);
+    --bg-muted: rgba(15,23,42,0.035);
+    --bg-track: rgba(15,23,42,0.08);
     --border: rgba(15,23,42,0.08);
     --border-strong: rgba(15,23,42,0.16);
+    --inset-highlight: inset 0 1px 0 rgba(255,255,255,0.9);
     --text: #0f172a;
     --text-2: #475569;
     --text-3: #94a3b8;
-    --green-bg: rgba(16,185,129,0.12);
-    --amber-bg: rgba(245,158,11,0.14);
-    --red-bg: rgba(239,68,68,0.12);
-    --blue-bg: rgba(59,130,246,0.12);
-    --shadow: 0 4px 20px rgba(15,23,42,0.06);
+    --blue: #0284c7;
+    --blue-bg: rgba(2,132,199,0.1);
+    --blue-bd: rgba(2,132,199,0.24);
+    --purple: #7c3aed;
+    --shadow: 0 4px 18px rgba(15,23,42,0.06);
   }
+
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body { background: var(--bg); color: var(--text); font-family: var(--sans); -webkit-font-smoothing: antialiased; line-height: 1.5; }
-  body { min-height: 100vh; padding: 18px 18px 48px; }
-  .wrap { max-width: 1200px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  html, body {
+    background: var(--bg-canvas);
+    background-attachment: fixed;
+    color: var(--text);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    line-height: 1.4;
+  }
+  body { min-height: 100vh; padding: 12px 14px 32px; }
+  .wrap { max-width: 1220px; margin: 0 auto; display: flex; flex-direction: column; gap: 11px; }
   .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
   .topbar {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
     background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 14px 18px; box-shadow: var(--shadow);
+    padding: 10px 14px; box-shadow: var(--shadow), var(--inset-highlight);
+    display: flex; flex-direction: column; gap: 5px;
   }
-  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
-  .brand-dot {
-    width: 11px; height: 11px; border-radius: 50%; background: var(--green);
-    box-shadow: 0 0 0 4px var(--green-bg); flex-shrink: 0;
+  .top-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: nowrap; }
+  .brand-left { display: flex; align-items: center; gap: 7px; min-width: 0; flex-wrap: wrap; }
+  .brand-orb {
+    width: 9px; height: 9px; border-radius: 50%; background: var(--green); flex-shrink: 0;
+    box-shadow: 0 0 0 3px var(--green-bg);
   }
-  .brand-dot.warn { background: var(--amber); box-shadow: 0 0 0 4px var(--amber-bg); }
-  .brand-dot.err { background: var(--red); box-shadow: 0 0 0 4px var(--red-bg); }
-  .brand-title { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .brand-sub { font-size: 12px; color: var(--text-2); margin-top: 2px; display: flex; flex-wrap: wrap; gap: 10px; }
-  .controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .brand-orb.warn { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-bg); }
+  .brand-orb.err { background: var(--red); box-shadow: 0 0 0 3px var(--red-bg); }
+  .brand-name { font-size: 14.5px; font-weight: 700; letter-spacing: -0.015em; white-space: nowrap; }
+  .controls { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .meta-strip {
+    font-size: 11px; color: var(--text-3); display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px;
+  }
+  .meta-strip span { white-space: nowrap; }
 
   .pill {
-    display: inline-flex; align-items: center; gap: 5px;
-    font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px;
-    border: 1px solid transparent; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+    border: 1px solid transparent; white-space: nowrap; line-height: 1.3;
   }
-  .pill.ok { color: var(--green); background: var(--green-bg); border-color: rgba(16,185,129,0.22); }
-  .pill.warn { color: var(--amber); background: var(--amber-bg); border-color: rgba(245,158,11,0.25); }
-  .pill.err { color: var(--red); background: var(--red-bg); border-color: rgba(239,68,68,0.25); }
-  .pill.info { color: var(--blue); background: var(--blue-bg); border-color: rgba(59,130,246,0.25); }
+  .pill.ok { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
+  .pill.warn { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
+  .pill.err { color: var(--red); background: var(--red-bg); border-color: var(--red-bd); }
+  .pill.info { color: var(--blue); background: var(--blue-bg); border-color: var(--blue-bd); }
   .pill.muted { color: var(--text-2); background: var(--bg-muted); border-color: var(--border); }
 
   .btn {
     appearance: none; border: 1px solid var(--border); background: var(--bg-muted); color: var(--text);
-    font-family: inherit; font-size: 12.5px; font-weight: 500;
-    padding: 7px 12px; border-radius: 9px; cursor: pointer;
-    display: inline-flex; align-items: center; gap: 6px;
-    transition: background .15s ease, border-color .15s ease, transform .1s ease;
-    min-height: 34px;
+    font-family: inherit; font-size: 11.5px; font-weight: 600;
+    padding: 5px 9px; border-radius: 8px; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 28px;
+    transition: transform 140ms var(--ease-out), background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), color 140ms var(--ease-out);
   }
-  .btn:hover { background: var(--bg-card-hover); border-color: var(--border-strong); }
-  .btn:active { transform: scale(0.98); }
+  .btn:active { transform: scale(0.97); }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-  .btn.active { border-color: rgba(59,130,246,0.45); background: var(--blue-bg); color: var(--blue); }
-  .btn.danger { color: var(--amber); border-color: rgba(245,158,11,0.3); background: var(--amber-bg); }
-  .btn.danger:hover { border-color: rgba(245,158,11,0.6); }
-  .btn.success { color: var(--green); border-color: rgba(16,185,129,0.3); background: var(--green-bg); }
-  .btn.success:hover { border-color: rgba(16,185,129,0.6); }
+  .btn.active { border-color: var(--blue-bd); background: var(--blue-bg); color: var(--blue); }
+  .btn.danger { color: var(--amber); border-color: var(--amber-bd); background: var(--amber-bg); }
+  .btn.success { color: var(--green); border-color: var(--green-bd); background: var(--green-bg); }
+  @media (hover: hover) and (pointer: fine) {
+    .btn:hover:not(:disabled) { background: var(--bg-card-hover); border-color: var(--border-strong); }
+    .btn.danger:hover:not(:disabled) { border-color: rgba(245,158,11,0.58); }
+    .btn.success:hover:not(:disabled) { border-color: rgba(16,185,129,0.58); }
+  }
 
-  .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
   .card {
     background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: 16px 18px; box-shadow: var(--shadow);
+    padding: 12px 14px; box-shadow: var(--shadow), var(--inset-highlight);
   }
-  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
-  .card-title { font-size: 13.5px; font-weight: 650; color: var(--text); letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
-  .card-sub { font-size: 12px; color: var(--text-3); }
+  .card-head {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; margin-bottom: 10px; flex-wrap: wrap;
+  }
+  .card-title {
+    font-size: 13px; font-weight: 650; color: var(--text); letter-spacing: -0.01em;
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  }
+  .card-sub { font-size: 11px; color: var(--text-3); }
 
-  .kpi-label { font-size: 12px; color: var(--text-2); display: flex; justify-content: space-between; align-items: center; }
-  .kpi-val { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; margin: 6px 0 8px; }
-  .kpi-meta { font-size: 11.5px; color: var(--text-2); display: flex; justify-content: space-between; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
-  .bar { height: 6px; background: var(--bg-muted); border-radius: 999px; overflow: hidden; }
-  .bar-fill { height: 100%; border-radius: 999px; transition: width .35s ease; background: var(--blue); }
-  .bar-fill.ok { background: var(--green); }
-  .bar-fill.warn { background: var(--amber); }
-  .bar-fill.err { background: var(--red); }
+  .bento-kpi { display: grid; grid-template-columns: 1.35fr 1.65fr; gap: 11px; }
+  .quota-card { display: flex; flex-direction: column; justify-content: space-between; gap: 7px; }
+  .quota-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+  .quota-title { font-size: 12px; color: var(--text-2); font-weight: 600; display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+  .quota-main-val { font-size: 19px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+  .quota-max { font-size: 12px; color: var(--text-3); font-weight: 600; }
+  .quota-bar {
+    position: relative; height: 7px; background: var(--bg-track);
+    border-radius: 999px; overflow: hidden; display: flex;
+  }
+  .quota-seg { height: 100%; transition: width 260ms var(--ease-out); }
+  .quota-rx { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  .quota-tx { background: linear-gradient(90deg, #7c3aed, #a78bfa); }
+  .quota-ticks { position: absolute; inset: 0; pointer-events: none; display: flex; justify-content: space-evenly; }
+  .quota-ticks i { width: 1px; height: 100%; background: rgba(255,255,255,0.14); display: block; }
+  [data-theme="light"] .quota-ticks i { background: rgba(15,23,42,0.14); }
+  .quota-foot {
+    font-size: 11px; color: var(--text-2);
+    display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+  }
 
-  .dev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .res-card { padding: 10px 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; }
+  .res-cell { display: flex; flex-direction: column; justify-content: space-between; gap: 5px; padding: 0 10px; }
+  .res-cell:first-child { padding-left: 2px; }
+  .res-cell:last-child { padding-right: 2px; }
+  .res-cell + .res-cell { border-left: 1px solid var(--border); }
+  .res-head { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+  .res-lbl { font-size: 11px; color: var(--text-2); font-weight: 600; }
+  .res-pct { font-size: 13.5px; font-weight: 700; color: var(--text); }
+  .res-val { font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .res-sub { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 4px; background: var(--bg-track); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 999px; transition: width 240ms var(--ease-out); background: var(--blue-deep); }
+  .bar-fill.ok { background: linear-gradient(90deg, #10b981, #34d399); }
+  .bar-fill.warn { background: linear-gradient(90deg, #f59e0b, #fbbf24); }
+  .bar-fill.err { background: linear-gradient(90deg, #ef4444, #f87171); }
+
+  .tabs {
+    display: inline-flex; background: var(--bg-muted); border: 1px solid var(--border);
+    border-radius: 8px; padding: 2px; gap: 2px;
+  }
+  .tab {
+    border: 0; background: transparent; color: var(--text-2); font-family: inherit;
+    font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 6px; cursor: pointer;
+    transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+  }
+  .tab.active { background: var(--bg-elev); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+
+  .ping-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .ping-card {
+    appearance: none; text-align: left; font-family: inherit; color: inherit; cursor: pointer;
+    background: var(--bg-muted); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
+    transition: transform 140ms var(--ease-out), border-color 140ms var(--ease-out), background-color 140ms var(--ease-out);
+  }
+  .ping-card:active { transform: scale(0.98); }
+  .ping-card.selected { border-color: var(--blue-bd); background: var(--blue-bg); }
+  .ping-card.dimmed { opacity: 0.42; }
+  @media (hover: hover) and (pointer: fine) {
+    .ping-card:hover { border-color: var(--border-strong); background: var(--bg-card-hover); }
+  }
+  .ping-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .ping-name { font-size: 11.5px; font-weight: 650; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ping-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .ping-mid { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+  .ping-ms { font-size: 16.5px; font-weight: 700; letter-spacing: -0.02em; }
+  .ping-ms.ok { color: var(--green); }
+  .ping-ms.warn { color: var(--amber); }
+  .ping-ms.err { color: var(--red); }
+  .ping-sub { font-size: 10.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .spark { width: 100%; height: 18px; display: block; }
+
+  .chart-wrap { position: relative; width: 100%; height: 165px; }
+  .chart-wrap.vn { height: 155px; }
+  .chart-svg { width: 100%; height: 100%; display: block; overflow: visible; }
+  .leg-dot { width: 7px; height: 7px; border-radius: 2px; display: inline-block; margin-right: 4px; }
+  .tooltip {
+    position: absolute; pointer-events: none; z-index: 25;
+    background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 10px;
+    padding: 7px 10px; font-size: 11.5px; box-shadow: var(--shadow);
+    opacity: 0; transform: translateY(3px);
+    transition: opacity 120ms var(--ease-out), transform 120ms var(--ease-out);
+    white-space: nowrap;
+  }
+  .tooltip.show { opacity: 1; transform: translateY(0); }
+  .tip-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 2px; }
+  .tip-name { display: flex; align-items: center; gap: 5px; }
+
+  .dev-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 9px; }
   .dev-card {
     background: var(--bg-muted); border: 1px solid var(--border); border-radius: var(--radius-sm);
-    padding: 14px; display: flex; flex-direction: column; gap: 10px;
-    transition: border-color .15s ease, background .15s ease;
+    padding: 10px 11px; display: flex; flex-direction: column; gap: 6px; min-width: 0;
+    transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
   }
-  .dev-card.paused { border-color: rgba(245,158,11,0.35); background: rgba(245,158,11,0.05); }
-  .dev-card.online { border-color: rgba(16,185,129,0.28); }
-  .dev-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .dev-name { font-size: 14px; font-weight: 650; display: flex; align-items: center; gap: 7px; }
-  .pulse { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex-shrink: 0; }
-  .pulse.on { background: var(--green); box-shadow: 0 0 0 3px var(--green-bg); }
-  .pulse.paused { background: var(--amber); box-shadow: 0 0 0 3px var(--amber-bg); }
-  .dev-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .dev-stat { background: var(--bg-card); border: 1px solid var(--border); border-radius: 8px; padding: 7px 9px; }
-  .dev-stat-k { font-size: 10.5px; color: var(--text-3); }
-  .dev-stat-v { font-size: 13px; font-weight: 600; margin-top: 2px; }
-  .dev-btn { width: 100%; justify-content: center; min-height: 36px; font-weight: 600; }
+  .dev-card.paused { border-color: var(--amber-bd); background: rgba(245,158,11,0.06); }
+  .dev-card.online { border-color: var(--green-bd); }
+  .dev-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .dev-name { font-size: 13px; font-weight: 650; display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pulse { width: 7px; height: 7px; border-radius: 50%; background: var(--text-3); flex-shrink: 0; }
+  .pulse.on { background: var(--green); box-shadow: 0 0 0 2.5px var(--green-bg); }
+  .pulse.paused { background: var(--amber); box-shadow: 0 0 0 2.5px var(--amber-bg); }
+  .dev-traffic { font-size: 11px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dev-btn { width: 100%; min-height: 28px; padding: 4px 8px; font-size: 11.5px; }
 
-  .tabs { display: inline-flex; background: var(--bg-muted); border: 1px solid var(--border); border-radius: 9px; padding: 2px; gap: 2px; }
-  .tab {
-    border: 0; background: transparent; color: var(--text-2); font-size: 12px; font-weight: 600;
-    padding: 5px 10px; border-radius: 7px; cursor: pointer; transition: all .15s ease;
+  details.ops-drawer {
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+    box-shadow: var(--shadow), var(--inset-highlight); overflow: hidden;
   }
-  .tab.active { background: var(--bg-card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.18); }
-  .chart-wrap { position: relative; width: 100%; height: 220px; }
-  .chart-svg { width: 100%; height: 100%; display: block; overflow: visible; }
-  .chart-legend { display: flex; align-items: center; gap: 14px; font-size: 12px; color: var(--text-2); }
-  .leg-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 5px; }
-  .tooltip {
-    position: absolute; pointer-events: none; z-index: 20;
-    background: var(--bg-elev); border: 1px solid var(--border-strong); border-radius: 10px;
-    padding: 8px 11px; font-size: 12px; box-shadow: var(--shadow);
-    opacity: 0; transition: opacity .12s ease; white-space: nowrap;
+  details.ops-drawer > summary {
+    list-style: none; cursor: pointer; padding: 11px 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    user-select: none;
   }
-  .tooltip.show { opacity: 1; }
+  details.ops-drawer > summary::-webkit-details-marker { display: none; }
+  .drawer-chev { font-size: 11px; color: var(--text-3); display: inline-flex; align-items: center; gap: 4px; }
+  .drawer-body { border-top: 1px solid var(--border); padding: 12px 14px; display: flex; flex-direction: column; gap: 12px; }
 
-  .two-col { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 16px; }
-  .stack { display: flex; flex-direction: column; gap: 16px; }
-
-  .svc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .svc-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
   .svc-item {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 8px 11px; border-radius: 9px; background: var(--bg-muted); border: 1px solid var(--border);
-    font-size: 12.5px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 6px 9px; border-radius: 8px; background: var(--bg-muted); border: 1px solid var(--border);
+    min-height: 30px; min-width: 0;
   }
-  .svc-name { font-family: var(--mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .svc-label { font-size: 11.5px; font-weight: 550; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .svc-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: var(--green); }
+  .svc-dot.down { background: var(--red); }
 
-  .peer-list { display: flex; flex-direction: column; gap: 8px; }
+  .ops-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .sub-title { font-size: 12px; font-weight: 650; color: var(--text-2); margin-bottom: 7px; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+
+  .peer-list { display: flex; flex-direction: column; gap: 6px; }
   .peer-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    padding: 10px 12px; border-radius: 10px; background: var(--bg-muted); border: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 7px 10px; border-radius: 9px; background: var(--bg-muted); border: 1px solid var(--border);
   }
-  .peer-main { display: flex; align-items: center; gap: 9px; min-width: 0; }
-  .peer-host { font-size: 13px; font-weight: 650; }
-  .peer-ip { font-size: 11.5px; color: var(--text-2); }
-  .peer-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 11.5px; color: var(--text-2); }
+  .peer-main { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  .peer-host { font-size: 12px; font-weight: 650; display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+  .peer-ip { font-size: 10.5px; color: var(--text-3); }
+  .peer-right { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 11px; color: var(--text-2); }
 
-  .chk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .chk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
   .chk {
-    padding: 8px 9px; border-radius: 9px; background: var(--bg-muted); border: 1px solid var(--border);
-    display: flex; flex-direction: column; gap: 3px;
+    padding: 6px 7px; border-radius: 8px; background: var(--bg-muted); border: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 1px; min-width: 0;
   }
-  .chk-k { font-size: 11px; color: var(--text-2); }
-  .chk-v { font-size: 12px; font-weight: 650; }
+  .chk-k { font-size: 10px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chk-v { font-size: 11.5px; font-weight: 650; }
   .chk-v.ok { color: var(--green); }
   .chk-v.warn { color: var(--amber); }
   .chk-v.err { color: var(--red); }
   .chk-v.muted { color: var(--text-3); }
 
-  .audit-summary { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
-  .events { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; padding-right: 2px; }
+  .audit-summary { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .events { display: flex; flex-direction: column; gap: 4px; max-height: 150px; overflow-y: auto; padding-right: 2px; }
   .ev-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    padding: 7px 10px; border-radius: 8px; background: var(--bg-muted); font-size: 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 8px; border-radius: 7px; background: var(--bg-muted); font-size: 11.5px;
   }
-  .ev-msg { display: flex; align-items: center; gap: 7px; min-width: 0; }
-  .ev-time { font-size: 11px; color: var(--text-3); white-space: nowrap; }
+  .ev-msg { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ev-time { font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
 
   .modal-mask {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.58); backdrop-filter: blur(4px);
-    display: none; align-items: center; justify-content: center; padding: 18px; z-index: 100;
+    position: fixed; inset: 0; background: rgba(0,0,0,0.6); backdrop-filter: blur(5px);
+    display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100;
   }
   .modal-mask.show { display: flex; }
   .modal {
-    width: 100%; max-width: 390px; background: var(--bg-card); border: 1px solid var(--border-strong);
-    border-radius: 16px; padding: 20px; box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    width: 100%; max-width: 380px; background: var(--bg-elev); border: 1px solid var(--border-strong);
+    border-radius: 14px; padding: 18px 20px; box-shadow: 0 20px 56px rgba(0,0,0,0.55);
   }
-  .modal h3 { font-size: 16px; font-weight: 700; margin-bottom: 8px; }
-  .modal p { font-size: 13px; color: var(--text-2); line-height: 1.6; margin-bottom: 16px; }
+  .modal h3 { font-size: 15px; font-weight: 700; margin-bottom: 7px; }
+  .modal p { font-size: 12.5px; color: var(--text-2); line-height: 1.6; margin-bottom: 16px; }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
   .toast {
-    position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+    position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(12px);
     background: var(--bg-elev); color: var(--text); border: 1px solid var(--border-strong);
-    padding: 10px 16px; border-radius: 11px; font-size: 13px; font-weight: 500;
-    box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: all .2s ease; z-index: 200;
+    padding: 8px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 550;
+    box-shadow: var(--shadow); opacity: 0; pointer-events: none; z-index: 200;
+    transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   .banner-err {
-    display: none; background: var(--red-bg); border: 1px solid rgba(239,68,68,0.35); color: var(--red);
-    padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 500;
+    display: none; background: var(--red-bg); border: 1px solid var(--red-bd); color: var(--red);
+    padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 550;
   }
   .banner-err.show { display: block; }
 
-  @media (max-width: 980px) {
-    .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .two-col { grid-template-columns: 1fr; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
   }
-  @media (max-width: 560px) {
-    body { padding: 12px 12px 40px; }
-    .kpi-grid, .svc-grid { grid-template-columns: 1fr; }
-    .chk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .topbar { padding: 12px 14px; }
-    .kpi-val { font-size: 21px; }
+  @media (max-width: 860px) {
+    .bento-kpi { grid-template-columns: 1fr; gap: 9px; }
+    .ops-two { grid-template-columns: 1fr; }
+    .svc-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ping-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .dev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 640px) {
+    body { padding: 8px 10px 28px; }
+    .wrap { gap: 9px; }
+    .topbar { padding: 9px 11px; }
+    .card { padding: 10px 12px; }
+    .res-card { padding: 9px 10px; }
+    .res-cell { padding: 0 7px; }
+    .ping-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .ping-card.span-wide {
+      grid-column: span 2;
+      flex-direction: row; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 7px 10px;
+    }
+    .ping-card.span-wide .ping-wide-left { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+    .ping-card.span-wide .ping-wide-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .ping-card.span-wide .spark { width: 58px; height: 18px; flex-shrink: 0; }
+    .dev-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+    .svc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+    .chart-wrap { height: 145px; }
+    .chart-wrap.vn { height: 135px; }
+    .quota-main-val { font-size: 17px; }
+    .ping-ms { font-size: 15.5px; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="topbar">
-    <div class="brand">
-      <span class="brand-dot" id="globalDot"></span>
-      <div>
-        <div class="brand-title">
-          <span id="nodeTitle">GhostBox</span>
-          <span class="pill ok" id="verifiedPill">Checking...</span>
-          <span class="pill info num" id="tsIpPill">tailnet</span>
-        </div>
-        <div class="brand-sub">
-          <span id="osInfo">Loading...</span>
-          <span id="uptimeInfo"></span>
-          <span id="viewerInfo"></span>
-        </div>
+    <div class="top-row">
+      <div class="brand-left">
+        <span class="brand-orb" id="globalDot"></span>
+        <span class="brand-name" id="nodeTitle">GhostBox</span>
+        <span class="pill ok" id="verifiedPill">Checking</span>
+        <span class="pill muted num" id="localRttPill">RTT --</span>
+      </div>
+      <div class="controls">
+        <button class="btn active num" id="autoBtn" type="button" title="Auto refresh every 5s">5s</button>
+        <button class="btn" id="refreshBtn" type="button" title="Refresh now">↻</button>
+        <button class="btn" id="langBtn" type="button" title="Switch language">繁中</button>
+        <button class="btn" id="themeBtn" type="button" title="Toggle theme">◐</button>
       </div>
     </div>
-    <div class="controls">
-      <button class="btn active" id="autoBtn" type="button">Auto: ON</button>
-      <button class="btn" id="refreshBtn" type="button">Refresh</button>
-      <button class="btn" id="langBtn" type="button">繁中</button>
-      <button class="btn" id="themeBtn" type="button">Light</button>
-    </div>
+    <div class="meta-strip num" id="metaStrip">Loading...</div>
   </header>
 
   <div class="banner-err" id="errBanner"></div>
 
-  <section class="kpi-grid">
-    <div class="card">
-      <div class="kpi-label"><span id="lblCpu">CPU Usage</span><span class="num" id="cpuCores">-</span></div>
-      <div class="kpi-val num" id="cpuVal">--%</div>
-      <div class="bar"><div class="bar-fill" id="cpuBar" style="width:0%"></div></div>
-      <div class="kpi-meta"><span>Load</span><span class="num" id="loadVal">- / - / -</span></div>
+  <section class="bento-kpi">
+    <div class="card quota-card">
+      <div class="quota-top">
+        <div class="quota-title">
+          <span id="lblQuota">Cycle Quota</span>
+          <span class="quota-main-val num" id="cycleVal">--</span>
+          <span class="quota-max num" id="quotaMaxLabel">/ 1000 GB</span>
+        </div>
+        <span class="pill ok num" id="quotaPctPill">0.0%</span>
+      </div>
+      <div class="quota-bar" id="quotaBarTip">
+        <div class="quota-seg quota-rx" id="quotaRxSeg" style="width:0%"></div>
+        <div class="quota-seg quota-tx" id="quotaTxSeg" style="width:0%"></div>
+        <div class="quota-ticks"><i></i><i></i><i></i></div>
+      </div>
+      <div class="quota-foot num">
+        <span id="quotaRemain">--</span>
+        <span id="totalRxTx" style="color:var(--text-3)">↓-- ↑--</span>
+      </div>
     </div>
-    <div class="card">
-      <div class="kpi-label"><span id="lblMem">Memory</span><span class="num" id="memPct">--%</span></div>
-      <div class="kpi-val num" id="memVal">--</div>
-      <div class="bar"><div class="bar-fill" id="memBar" style="width:0%"></div></div>
-      <div class="kpi-meta"><span id="memTotal">-</span><span class="num" id="swapVal">Swap -</span></div>
-    </div>
-    <div class="card">
-      <div class="kpi-label"><span id="lblDisk">Disk Space</span><span class="num" id="diskPct">--%</span></div>
-      <div class="kpi-val num" id="diskVal">--</div>
-      <div class="bar"><div class="bar-fill" id="diskBar" style="width:0%"></div></div>
-      <div class="kpi-meta"><span id="diskFree">Free -</span><span class="num" id="diskTotal">-</span></div>
-    </div>
-    <div class="card">
-      <div class="kpi-label"><span id="cycleIfaceLabel">Cycle Traffic</span><span id="cycleSince">-</span></div>
-      <div class="kpi-val num" id="cycleVal">--</div>
-      <div class="bar"><div class="bar-fill ok" id="rxRatioBar" style="width:50%"></div></div>
-      <div class="kpi-meta"><span class="num" id="todayVal">Today -</span><span class="num" id="totalRxTx">↓- / ↑-</span></div>
+
+    <div class="card res-card">
+      <div class="res-cell">
+        <div class="res-head">
+          <span class="res-lbl" id="lblCpu">CPU</span>
+          <span class="res-pct num" id="cpuVal">--%</span>
+        </div>
+        <div class="bar"><div class="bar-fill ok" id="cpuBar" style="width:0%"></div></div>
+        <div class="res-val num" id="loadVal">Load -</div>
+        <div class="res-sub num" id="cpuCores">1 vCPU</div>
+      </div>
+      <div class="res-cell">
+        <div class="res-head">
+          <span class="res-lbl" id="lblMem">Memory</span>
+          <span class="res-pct num" id="memPct">--%</span>
+        </div>
+        <div class="bar"><div class="bar-fill ok" id="memBar" style="width:0%"></div></div>
+        <div class="res-val num" id="memVal">-- / --</div>
+        <div class="res-sub num" id="swapVal">Swap --</div>
+      </div>
+      <div class="res-cell">
+        <div class="res-head">
+          <span class="res-lbl" id="lblDisk">Disk</span>
+          <span class="res-pct num" id="diskPct">--%</span>
+        </div>
+        <div class="bar"><div class="bar-fill ok" id="diskBar" style="width:0%"></div></div>
+        <div class="res-val num" id="diskVal">-- / --</div>
+        <div class="res-sub num" id="diskFree">--</div>
+      </div>
     </div>
   </section>
 
   <section class="card">
     <div class="card-head">
       <div class="card-title">
-        <span id="lblDevTitle">Proxy Devices (VLESS Reality)</span>
+        <span id="lblPingTitle">Route Latency &amp; Loss</span>
+        <span class="card-sub num" id="pingUpdatedPill">30s poll</span>
+      </div>
+      <div class="tabs" id="pingFilterTabs">
+        <button class="tab active" data-filter="CN" id="tabPingCn" type="button">CN Routes</button>
+        <button class="tab" data-filter="ALL" id="tabPingAll" type="button">All</button>
+      </div>
+    </div>
+    <div class="ping-grid" id="pingGrid"></div>
+    <div class="chart-wrap" id="pingChartWrap">
+      <svg class="chart-svg" id="pingChartSvg" preserveAspectRatio="none"></svg>
+      <div class="tooltip" id="pingTip"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <div class="card-head">
+      <div class="card-title">
+        <span id="lblDevTitle">Proxy Devices</span>
         <span class="pill muted num" id="onlineCountPill">0 / 0 online</span>
       </div>
-      <div class="card-sub" id="lblDevSub">Backed by restricted svp-panel interface · zero destination logging</div>
+      <span class="card-sub" id="lblDevSub">Tap to pause or resume</span>
     </div>
     <div class="dev-grid" id="devGrid"></div>
   </section>
@@ -304,11 +471,8 @@
   <section class="card">
     <div class="card-head">
       <div class="card-title">
-        <span id="chartTitle">Traffic Trends (vnstat)</span>
-        <div class="chart-legend">
-          <span><i class="leg-dot" style="background:var(--blue)"></i><span id="lblRx">Inbound RX</span></span>
-          <span><i class="leg-dot" style="background:var(--purple)"></i><span id="lblTx">Outbound TX</span></span>
-        </div>
+        <span id="lblChartTitle">Traffic History</span>
+        <span class="pill muted num" id="vnWindowSum">↓-- / ↑--</span>
       </div>
       <div class="tabs" id="chartTabs">
         <button class="tab" data-mode="fiveminute" id="tab5m" type="button">5m</button>
@@ -317,41 +481,50 @@
         <button class="tab" data-mode="month" id="tabMonth" type="button">Monthly</button>
       </div>
     </div>
-    <div class="chart-wrap" id="chartWrap">
+    <div class="chart-wrap vn" id="chartWrap">
       <svg class="chart-svg" id="chartSvg" preserveAspectRatio="none"></svg>
       <div class="tooltip" id="chartTip"></div>
     </div>
   </section>
 
-  <section class="two-col">
-    <div class="stack">
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title" id="lblSvcTitle">Core Services</div>
-          <span class="card-sub num" id="svcSummary">-</span>
+  <details class="ops-drawer" id="opsDetails">
+    <summary>
+      <div class="card-title">
+        <span id="lblOpsTitle">Services · Tailnet · Security Audit</span>
+        <span class="pill ok num" id="opsSummaryPill">Checking...</span>
+      </div>
+      <span class="drawer-chev" id="drawerChev">Details ▼</span>
+    </summary>
+    <div class="drawer-body">
+      <div>
+        <div class="sub-title">
+          <span id="lblSvcTitle">Core Services</span>
+          <span class="num" id="svcSummary">-</span>
         </div>
         <div class="svc-grid" id="svcGrid"></div>
       </div>
 
-      <div class="card">
-        <div class="card-head">
-          <div class="card-title" id="lblTsTitle">Tailnet Peers</div>
-          <span class="pill info num" id="tsStatePill">-</span>
+      <div class="ops-two">
+        <div>
+          <div class="sub-title">
+            <span id="lblTsTitle">Tailnet Peers</span>
+            <span class="pill info num" id="tsStatePill">-</span>
+          </div>
+          <div class="peer-list" id="peerList"></div>
         </div>
-        <div class="peer-list" id="peerList"></div>
-      </div>
-    </div>
 
-    <div class="card">
-      <div class="card-head">
-        <div class="card-title" id="lblAuditTitle">Security Audit &amp; Events</div>
-        <span class="card-sub num" id="auditUpdated">-</span>
+        <div>
+          <div class="sub-title">
+            <span id="lblAuditTitle">Security Baseline &amp; Events</span>
+            <span class="card-sub num" id="auditUpdated">-</span>
+          </div>
+          <div class="chk-grid" id="chkGrid"></div>
+          <div class="audit-summary" id="auditSummary"></div>
+          <div class="events" id="eventList"></div>
+        </div>
       </div>
-      <div class="chk-grid" id="chkGrid"></div>
-      <div class="audit-summary" id="auditSummary"></div>
-      <div class="events" id="eventList"></div>
     </div>
-  </section>
+  </details>
 </div>
 
 <div class="modal-mask" id="modalMask">
@@ -370,187 +543,231 @@
 <script>
 (() => {
   const $ = (id) => document.getElementById(id);
+  const GIB = 1024 ** 3;
   let state = null;
   let chartMode = "hour";
+  let pingFilter = "CN";
+  let selectedTarget = null;
   let autoRefresh = true;
   let timer = null;
   let pendingAction = null;
+  let userToggledDrawer = false;
   let lang = localStorage.getItem("svp_lang") || "en";
 
   const I18N = {
     en: {
       pageSuffix: "Operations & Proxy Console",
-      autoOn: "Auto: ON",
-      autoOff: "Auto: OFF",
-      refresh: "Refresh",
-      refreshed: "Refreshed",
-      light: "Light",
-      dark: "Dark",
       langBtn: "繁中",
-      verifiedOk: "Verified · Baseline Intact",
-      verifiedWarn: "Baseline Drift Detected",
-      viewerPrefix: "Signed in:",
-      uptime: (d, h, m) => `Uptime ${d > 0 ? d + "d " : ""}${h}h ${m}m`,
-      cpu: "CPU Usage",
-      mem: "Memory",
-      disk: "Disk Space",
-      total: "Total",
-      free: "Free",
-      cycleTraffic: (i) => `Cycle Traffic (${i})`,
-      since: "Since",
-      today: "Today",
-      devTitle: "Proxy Devices (VLESS Reality)",
-      devSub: "Backed by restricted svp-panel interface · zero destination logging",
+      autoOff: "Off",
+      refreshed: "Refreshed",
+      verifiedOk: "Verified",
+      verifiedWarn: "Drift Detected",
+      sshClosed: "SSH Off (443 Only)",
+      sshOpen: "SSH On",
+      only443: "443 Only",
+      sshOnShort: "SSH On",
+      autoUpdate: "Auto-Update",
+      uptime: (d, h, m) => `Up ${d > 0 ? d + "d " : ""}${h}h ${m}m`,
+      quota: "Cycle Quota",
+      quotaTip: "Blue = RX inbound, Purple = TX outbound, total width = cycle quota share",
+      remainToday: (rem, tod) => `Left ${rem} GB · Today ${tod}`,
+      cpu: "CPU",
+      mem: "RAM",
+      disk: "Disk",
+      freePrefix: "Free",
+      pingTitle: "Route Latency & Loss",
+      pingPolling: "Sampling...",
+      pingUpdated: (hm) => `Updated ${hm}`,
+      pingCn: "CN Routes",
+      pingAll: "All",
+      pingWait: "Collecting ICMP ping samples...",
+      timeout: "Timeout",
+      lossShort: (v) => `${v}% loss`,
+      jitAvg: (j, a) => `${j} / avg ${a}`,
+      jitWide: (j, a) => `Jitter ${j}ms · 1h avg ${a}ms`,
+      devTitle: "Proxy Devices",
+      devSub: "Tap to pause / resume",
       onlineCount: (o, n) => `${o} / ${n} online`,
       paused: "Paused",
       online: "Online",
       offline: "Idle",
-      dl: "Download",
-      ul: "Upload",
-      pauseBtn: "Pause Proxy Access",
-      resumeBtn: "Resume Proxy Access",
-      chartTitle: (i) => `Traffic Trends (vnstat · ${i})`,
-      rx: "Inbound RX",
-      tx: "Outbound TX",
+      pauseBtn: "Pause",
+      resumeBtn: "Resume",
+      chartTitle: "Traffic History",
       t5m: "5m",
       tHour: "Hourly",
       tDay: "Daily",
       tMonth: "Monthly",
-      noChart: "No traffic samples in this interval",
+      noChart: "No traffic samples in this window",
+      rx: "Inbound RX",
+      tx: "Outbound TX",
       sum: "Total",
+      opsTitle: "Services · Tailnet · Security Audit",
+      opsSummary: (a, n, p, ok) => `${a}/${n} svcs · ${p} peers · ${ok ? "Baseline OK" : "Drift"}`,
+      expand: "Details ▼",
+      collapse: "Hide ▲",
       svcTitle: "Core Services",
-      svcRunning: (a, n) => `${a} / ${n} active`,
+      svcRunning: (a, n) => `${a}/${n} active`,
       tsTitle: "Tailnet Peers",
-      thisVps: "This VPS",
-      keyExpires: "Key Expires",
-      keyNever: "No Expiry",
-      direct: "Direct P2P",
+      vpsTag: "VPS",
+      direct: "Direct",
       idle: "Idle",
-      noPeers: "No other Tailnet peers",
-      auditTitle: "Security Audit & Events",
-      sampled: "Sampled:",
-      noEvents: "No recent audit events",
-      cLogin: "24h SSH Failures",
-      cConfig: "24h Config Drift",
-      cTraffic: "24h Traffic Alerts",
-      cUnknown: "Unknown WG Peers",
-      chk: { ssh: "SSH Policy", peers: "WG Peers", exposure: "Firewall", config: "Integrity", updates: "Sec Updates", kernel: "Kernel", microcode: "Microcode", backup: "Backup Tag" },
-      st: { ok: "OK", change: "Changed", pending: "Pending", unknown: "Unset", failed: "Failed", stale: "Stale" },
+      noPeers: "No other peers",
+      auditTitle: "Security Baseline & Events",
+      noEvents: "No recent events",
+      cLogin: "SSH Fail",
+      cConfig: "Drift",
+      cTraffic: "Traffic",
+      cUnknown: "Unknown",
+      svc: {
+        "svp-reality.service": "REALITY Core",
+        "svp-local-tls.service": "Loopback TLS",
+        "svp-meter.service": "Device Meter",
+        "wg-quick@wg0": "WG Rescue",
+        "nftables": "nftables FW",
+        "vnstat": "vnstat NIC",
+        "apt-daily-upgrade.timer": "Sec Updates",
+        "svp-watch.timer": "Watchdog",
+        "tailscaled.service": "Tailscale",
+        "svp-dashboard.service": "Web Console",
+      },
+      chk: { ssh: "SSH", peers: "WG Peers", exposure: "Firewall", config: "Integrity", updates: "Updates", kernel: "Kernel", microcode: "Microcode", backup: "Backup" },
+      st: { ok: "OK", change: "Drift", pending: "Pending", unknown: "Unset", failed: "Failed", stale: "Stale" },
       ev: {
         ssh: ["SSH config changed", "warn"],
-        ssh_ok: ["SSH config restored", "ok"],
-        peers: ["WireGuard peers changed", "warn"],
-        peers_ok: ["WireGuard peers restored", "ok"],
-        exposure: ["Firewall rules changed", "warn"],
-        exposure_ok: ["Firewall rules restored", "ok"],
-        config: ["Core integrity changed", "warn"],
-        config_ok: ["Core integrity synced", "ok"],
-        login: ["SSH auth failures detected", "err"],
-        gap: ["Sampling gap or reboot", "muted"],
+        ssh_ok: ["SSH baseline restored", "ok"],
+        peers: ["WG peers changed", "warn"],
+        peers_ok: ["WG peers restored", "ok"],
+        exposure: ["Firewall changed", "warn"],
+        exposure_ok: ["Firewall synced", "ok"],
+        config: ["Integrity changed", "warn"],
+        config_ok: ["Integrity synced", "ok"],
+        login: ["SSH auth failures", "err"],
+        gap: ["Sampling gap / reboot", "muted"],
         unmatched: ["Unmatched traffic spike", "warn"],
-        traffic: ["High 5-min traffic surge", "warn"],
-        microcode: ["Host microcode pending", "muted"],
-        backup: ["Backup status unset", "muted"],
+        traffic: ["High 5m traffic surge", "warn"],
+        microcode: ["Microcode pending", "muted"],
+        backup: ["Backup unset", "muted"],
       },
-      pauseTitle: (n) => `Pause proxy access for ${n}?`,
-      resumeTitle: (n) => `Resume proxy access for ${n}?`,
-      pauseDesc: (n) => `Immediately removes ${n} from active REALITY users and reloads the proxy service. Your Tailscale management channel stays unaffected.`,
+      pauseTitle: (n) => `Pause proxy for ${n}?`,
+      resumeTitle: (n) => `Resume proxy for ${n}?`,
+      pauseDesc: (n) => `Immediately removes ${n} from active REALITY users and reloads the proxy service. Your Tailnet console stays unaffected.`,
       resumeDesc: (n) => `Immediately restores ${n} into active REALITY users and reloads the proxy service.`,
       cancel: "Cancel",
       confirmPause: "Confirm Pause",
       confirmResume: "Confirm Resume",
       working: "Applying...",
       retry: "Retry",
-      donePause: (n) => `Paused proxy access for ${n}`,
-      doneResume: (n) => `Resumed proxy access for ${n}`,
+      donePause: (n) => `Paused ${n}`,
+      doneResume: (n) => `Resumed ${n}`,
       actionFail: "Action failed: ",
       fetchFail: "Fetch failed: ",
     },
     "zh-TW": {
       pageSuffix: "維運與代理控制台",
-      autoOn: "自動刷新：開",
-      autoOff: "自動刷新：關",
-      refresh: "立即刷新",
-      refreshed: "已刷新",
-      light: "淺色",
-      dark: "深色",
       langBtn: "EN",
-      verifiedOk: "Verified · 基線完整",
-      verifiedWarn: "偵測到基線異動",
-      viewerPrefix: "目前身分：",
-      uptime: (d, h, m) => `已運行 ${d > 0 ? d + " 天 " : ""}${h} 小時 ${m} 分`,
-      cpu: "CPU 使用率",
-      mem: "記憶體使用",
-      disk: "磁碟空間",
-      total: "總計",
-      free: "剩餘",
-      cycleTraffic: (i) => `週期總流量 (${i})`,
-      since: "自",
-      today: "今日",
-      devTitle: "代理裝置控制 (VLESS Reality)",
-      devSub: "底層呼叫 svp-panel 受限安全介面 · 嚴格零存取明細日誌",
+      autoOff: "停",
+      refreshed: "已刷新",
+      verifiedOk: "Verified",
+      verifiedWarn: "基線異動",
+      sshClosed: "SSH已關(僅443)",
+      sshOpen: "SSH已開",
+      only443: "僅443",
+      sshOnShort: "SSH開",
+      autoUpdate: "自動更新",
+      uptime: (d, h, m) => `運行 ${d > 0 ? d + "天" : ""}${h}時${m}分`,
+      quota: "週期流量",
+      quotaTip: "藍=入站 RX，紫=出站 TX，總長=已用佔配額比例",
+      remainToday: (rem, tod) => `剩 ${rem} GB · 今日 ${tod}`,
+      cpu: "CPU",
+      mem: "記憶體",
+      disk: "磁碟",
+      freePrefix: "剩",
+      pingTitle: "線路延遲與丟包",
+      pingPolling: "採樣中...",
+      pingUpdated: (hm) => `更新 ${hm}`,
+      pingCn: "三網回程",
+      pingAll: "全部",
+      pingWait: "正在收集 Ping 採樣...",
+      timeout: "逾時",
+      lossShort: (v) => `${v}%丟`,
+      jitAvg: (j, a) => `${j} / 均${a}`,
+      jitWide: (j, a) => `抖動 ${j}ms · 1h均 ${a}ms`,
+      devTitle: "代理裝置",
+      devSub: "點擊即可暫停 / 恢復",
       onlineCount: (o, n) => `${o} / ${n} 在線`,
-      paused: "已暫停",
+      paused: "暫停",
       online: "在線",
-      offline: "空閒",
-      dl: "下行下載",
-      ul: "上行上傳",
-      pauseBtn: "暫停代理存取",
-      resumeBtn: "恢復代理存取",
-      chartTitle: (i) => `流量趨勢 (vnstat · ${i})`,
-      rx: "入站 RX",
-      tx: "出站 TX",
-      t5m: "5 分鐘",
-      tHour: "每小時",
+      offline: "離線",
+      pauseBtn: "暫停",
+      resumeBtn: "恢復代理",
+      chartTitle: "歷史流量",
+      t5m: "5分",
+      tHour: "小時",
       tDay: "每日",
       tMonth: "每月",
-      noChart: "目前時間維度尚無流量資料",
+      noChart: "目前維度尚無流量資料",
+      rx: "入站 RX",
+      tx: "出站 TX",
       sum: "合計",
+      opsTitle: "服務 · 尾網 · 安全稽核",
+      opsSummary: (a, n, p, ok) => `${a}/${n} 服務 · ${p} 節點 · ${ok ? "基線正常" : "基線異動"}`,
+      expand: "展開詳情 ▼",
+      collapse: "收起 ▲",
       svcTitle: "核心服務健康",
-      svcRunning: (a, n) => `${a} / ${n} 運行中`,
+      svcRunning: (a, n) => `${a}/${n} 運行中`,
       tsTitle: "Tailscale 尾網節點",
-      thisVps: "本機 VPS",
-      keyExpires: "金鑰會過期",
-      keyNever: "金鑰永不過期",
-      direct: "P2P 直連",
+      vpsTag: "VPS",
+      direct: "直連",
       idle: "待機",
-      noPeers: "尚無其他 Tailnet 對端",
-      auditTitle: "安全稽核與事件流",
-      sampled: "採樣：",
-      noEvents: "暫無近期稽核事件",
-      cLogin: "24h 登入失敗",
-      cConfig: "24h 設定變更",
-      cTraffic: "24h 流量告警",
-      cUnknown: "未知 WG Peer",
-      chk: { ssh: "SSH 設定", peers: "WG 對端", exposure: "防火牆暴露", config: "設定指紋", updates: "自動安全更新", kernel: "核心狀態", microcode: "CPU 微碼", backup: "備份標記" },
-      st: { ok: "正常", change: "已變更", pending: "待更新", unknown: "未設定", failed: "失敗", stale: "過期" },
-      ev: {
-        ssh: ["SSH 設定發生變更", "warn"],
-        ssh_ok: ["SSH 設定恢復基線", "ok"],
-        peers: ["WireGuard 對端變更", "warn"],
-        peers_ok: ["WireGuard 對端恢復正常", "ok"],
-        exposure: ["防火牆規則發生變更", "warn"],
-        exposure_ok: ["防火牆規則與基線一致", "ok"],
-        config: ["核心設定指紋變更", "warn"],
-        config_ok: ["核心設定指紋已同步基線", "ok"],
-        login: ["偵測到 SSH 登入失敗", "err"],
-        gap: ["採樣間隔重設或重開機", "muted"],
-        unmatched: ["偵測到非代理突發流量", "warn"],
-        traffic: ["觸發高流量峰值告警", "warn"],
-        microcode: ["偵測到 CPU 微碼待確認", "muted"],
-        backup: ["備份狀態尚未設定", "muted"],
+      noPeers: "暫無其他對端",
+      auditTitle: "安全基線與事件流",
+      noEvents: "暫無近期事件",
+      cLogin: "登入失敗",
+      cConfig: "異動",
+      cTraffic: "流量告警",
+      cUnknown: "未知Peer",
+      svc: {
+        "svp-reality.service": "Reality 主代理",
+        "svp-local-tls.service": "本機 TLS 偽裝",
+        "svp-meter.service": "裝置流量計量",
+        "wg-quick@wg0": "WG 救援通道",
+        "nftables": "核心防火牆",
+        "vnstat": "網卡統計",
+        "apt-daily-upgrade.timer": "系統安全更新",
+        "svp-watch.timer": "完整性巡檢",
+        "tailscaled.service": "Tailscale 守護",
+        "svp-dashboard.service": "內網控制台",
       },
-      pauseTitle: (n) => `暫停 ${n} 的代理權限？`,
-      resumeTitle: (n) => `恢復 ${n} 的代理權限？`,
-      pauseDesc: (n) => `執行後會立即從 REALITY 節點移出 ${n} 並平滑重載代理服務（Tailscale 管理通道不受影響，隨時可恢復）。`,
-      resumeDesc: (n) => `執行後會立即將 ${n} 重新加入 REALITY 節點並重載代理服務。`,
+      chk: { ssh: "SSH", peers: "WG 對端", exposure: "防火牆", config: "設定指紋", updates: "自動更新", kernel: "核心", microcode: "CPU微碼", backup: "遠端備份" },
+      st: { ok: "正常", change: "異動", pending: "待更", unknown: "未設", failed: "失敗", stale: "過期" },
+      ev: {
+        ssh: ["SSH 設定異動", "warn"],
+        ssh_ok: ["SSH 恢復基線", "ok"],
+        peers: ["WG 對端異動", "warn"],
+        peers_ok: ["WG 對端正常", "ok"],
+        exposure: ["防火牆異動", "warn"],
+        exposure_ok: ["防火牆一致", "ok"],
+        config: ["設定指紋異動", "warn"],
+        config_ok: ["設定已同步", "ok"],
+        login: ["SSH 登入失敗", "err"],
+        gap: ["採樣重啟/間隔", "muted"],
+        unmatched: ["非代理突發流量", "warn"],
+        traffic: ["高流量峰值", "warn"],
+        microcode: ["微碼待更新", "muted"],
+        backup: ["備份待標記", "muted"],
+      },
+      pauseTitle: (n) => `暫停 ${n} 的代理？`,
+      resumeTitle: (n) => `恢復 ${n} 的代理？`,
+      pauseDesc: (n) => `執行後會立即從 Reality 移出 ${n} 並重載代理（Tailscale 控制台不受影響，可隨時恢復）。`,
+      resumeDesc: (n) => `執行後會立即把 ${n} 重新加入 Reality 並重載代理服務。`,
       cancel: "取消",
       confirmPause: "確認暫停",
       confirmResume: "確認恢復",
       working: "執行中...",
       retry: "重試",
-      donePause: (n) => `已暫停 ${n} 代理存取`,
-      doneResume: (n) => `已恢復 ${n} 代理存取`,
+      donePause: (n) => `已暫停 ${n}`,
+      doneResume: (n) => `已恢復 ${n}`,
       actionFail: "操作失敗：",
       fetchFail: "資料拉取失敗：",
     },
@@ -570,14 +787,25 @@
     return "🔹";
   }
 
-  function fmtBytes(b) {
+  function targetDisplayName(target) {
+    return lang === "zh-TW" ? (target.name_zh || target.name) : (target.name || target.id);
+  }
+
+  function fmtBytes(b, compact = false) {
     if (b == null || isNaN(b)) return "--";
     const abs = Math.abs(b);
-    if (abs < 1024) return b + " B";
-    const units = ["KiB", "MiB", "GiB", "TiB"];
+    if (abs < 1024) return b + "B";
+    const units = compact ? ["K", "M", "G", "T"] : ["KB", "MB", "GB", "TB"];
     let v = abs / 1024, i = 0;
     while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
-    return (b < 0 ? "-" : "") + v.toFixed(v >= 100 ? 1 : 2) + " " + units[i];
+    const dec = v >= 100 ? 0 : (v >= 10 ? 1 : 2);
+    return (b < 0 ? "-" : "") + v.toFixed(dec) + (compact ? "" : " ") + units[i];
+  }
+
+  function fmtGBNum(b) {
+    if (b == null || isNaN(b)) return "--";
+    const gb = b / GIB;
+    return gb >= 100 ? gb.toFixed(1) : gb.toFixed(2);
   }
 
   function fmtUptime(sec) {
@@ -592,7 +820,14 @@
     if (!ts) return "-";
     const d = new Date(ts * 1000);
     const pad = (n) => String(n).padStart(2, "0");
-    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function fmtHM(ts) {
+    if (!ts) return "";
+    const d = new Date(ts * 1000);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
   function showToast(msg) {
@@ -600,7 +835,7 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove("show"), 2600);
+    el._t = setTimeout(() => el.classList.remove("show"), 2200);
   }
 
   function barClass(pct) {
@@ -609,42 +844,292 @@
     return "bar-fill ok";
   }
 
+  function pingGrade(ms, group) {
+    if (ms == null) return "err";
+    if (group === "GLOBAL") return ms < 20 ? "ok" : (ms < 60 ? "warn" : "err");
+    return ms < 165 ? "ok" : (ms < 220 ? "warn" : "err");
+  }
+
+  function lossClass(loss) {
+    if (loss == null) return "muted";
+    if (loss === 0) return "ok";
+    if (loss < 15) return "warn";
+    return "err";
+  }
+
+  function updateDrawerChev() {
+    const d = t();
+    $("drawerChev").textContent = $("opsDetails").open ? d.collapse : d.expand;
+  }
+
   function applyStaticLabels() {
     const d = t();
     document.documentElement.lang = lang === "zh-TW" ? "zh-Hant" : "en";
-    $("autoBtn").textContent = autoRefresh ? d.autoOn : d.autoOff;
-    $("refreshBtn").textContent = d.refresh;
     $("langBtn").textContent = d.langBtn;
-    const curTheme = document.documentElement.getAttribute("data-theme") || "dark";
-    $("themeBtn").textContent = curTheme === "dark" ? d.light : d.dark;
+    $("autoBtn").textContent = autoRefresh ? "5s" : d.autoOff;
+    $("lblQuota").textContent = d.quota;
+    $("quotaBarTip").title = d.quotaTip;
     $("lblCpu").textContent = d.cpu;
     $("lblMem").textContent = d.mem;
     $("lblDisk").textContent = d.disk;
+    $("lblPingTitle").textContent = d.pingTitle;
+    $("tabPingCn").textContent = d.pingCn;
+    $("tabPingAll").textContent = d.pingAll;
     $("lblDevTitle").textContent = d.devTitle;
     $("lblDevSub").textContent = d.devSub;
-    $("lblRx").textContent = d.rx;
-    $("lblTx").textContent = d.tx;
+    $("lblChartTitle").textContent = d.chartTitle;
     $("tab5m").textContent = d.t5m;
     $("tabHour").textContent = d.tHour;
     $("tabDay").textContent = d.tDay;
     $("tabMonth").textContent = d.tMonth;
+    $("lblOpsTitle").textContent = d.opsTitle;
     $("lblSvcTitle").textContent = d.svcTitle;
     $("lblTsTitle").textContent = d.tsTitle;
     $("lblAuditTitle").textContent = d.auditTitle;
     $("modalCancel").textContent = d.cancel;
+    updateDrawerChev();
   }
 
   function setTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("svp_theme", theme);
-    applyStaticLabels();
   }
 
   function setLang(next) {
     lang = next === "zh-TW" ? "zh-TW" : "en";
     localStorage.setItem("svp_lang", lang);
     applyStaticLabels();
-    render();
+    if (state) render();
+  }
+
+  async function measureLocalRtt() {
+    const t0 = performance.now();
+    try {
+      const res = await fetch("/api/health", { cache: "no-store" });
+      if (!res.ok) return;
+      const ms = Math.round(performance.now() - t0);
+      const pill = $("localRttPill");
+      pill.textContent = `RTT ${ms}ms`;
+      pill.className = `pill ${ms < 220 ? "ok" : (ms < 320 ? "warn" : "err")} num`;
+    } catch (_) {}
+  }
+
+  function renderSparkline(pts, color) {
+    const recent = (pts || []).slice(-30);
+    if (recent.length < 2) return `<svg class="spark" viewBox="0 0 100 18"></svg>`;
+    const vals = recent.map((p) => p.ms).filter((v) => v != null);
+    const minV = vals.length ? Math.min(...vals) : 0;
+    const maxV = vals.length ? Math.max(...vals) : 100;
+    const span = Math.max(4, maxV - minV);
+    const padMin = minV - span * 0.15;
+    const padSpan = span * 1.3;
+    const W = 100, H = 18;
+    const step = W / Math.max(1, recent.length - 1);
+
+    let pathD = "", dots = "";
+    recent.forEach((p, idx) => {
+      const x = idx * step;
+      if (p.ms != null) {
+        const y = H - 2 - ((p.ms - padMin) / padSpan) * (H - 4);
+        pathD += (pathD === "" || recent[idx - 1]?.ms == null ? "M" : "L") + `${x.toFixed(1)},${y.toFixed(1)} `;
+      }
+      if (p.loss > 0) {
+        dots += `<circle cx="${x.toFixed(1)}" cy="${p.ms != null ? (H - 2 - ((p.ms - padMin) / padSpan) * (H - 4)).toFixed(1) : (H - 3)}" r="2" fill="var(--red)" />`;
+      }
+    });
+    return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">
+      ${pathD ? `<path d="${pathD}" fill="none" stroke="${esc(color)}" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="0.92" />` : ""}
+      ${dots}
+    </svg>`;
+  }
+
+  function renderPingSection() {
+    const d = t();
+    const ping = (state && state.ping) || {};
+    const targets = ping.targets || [];
+    $("pingUpdatedPill").textContent = ping.updated_at ? d.pingUpdated(fmtHM(ping.updated_at)) : d.pingPolling;
+
+    const isMobile = window.innerWidth <= 640;
+    $("pingGrid").innerHTML = targets.map((tg, idx) => {
+      const g = pingGrade(tg.last_ms, tg.group);
+      const lCls = lossClass(tg.last_loss);
+      const isSel = selectedTarget === tg.id;
+      const isDim = selectedTarget && selectedTarget !== tg.id;
+      const lossTxt = tg.last_loss == null ? "--" : d.lossShort(tg.last_loss);
+      const msTxt = tg.last_ms == null ? d.timeout : `${tg.last_ms.toFixed(1)}ms`;
+      const jitTxt = tg.last_jitter == null ? "--" : `±${tg.last_jitter.toFixed(1)}`;
+      const avgTxt = tg.avg_ms == null ? "--" : `${tg.avg_ms.toFixed(0)}`;
+      const wide = (idx === targets.length - 1 && targets.length % 2 === 1);
+      const label = esc(targetDisplayName(tg));
+
+      if (wide && isMobile) {
+        return `
+          <button type="button" class="ping-card span-wide ${isSel ? "selected" : ""} ${isDim ? "dimmed" : ""}" data-tid="${esc(tg.id)}">
+            <div class="ping-wide-left">
+              <span class="ping-name"><i class="ping-dot" style="background:${esc(tg.color)}"></i>${label} <span class="ping-sub num">${esc(tg.ip)}</span></span>
+              <span class="ping-sub num">${d.jitWide(jitTxt, avgTxt)}</span>
+            </div>
+            <div class="ping-wide-right">
+              <span class="ping-ms ${g} num">${msTxt}</span>
+              <span class="pill ${lCls} num">${lossTxt}</span>
+              ${renderSparkline(tg.points, tg.color)}
+            </div>
+          </button>
+        `;
+      }
+      return `
+        <button type="button" class="ping-card ${wide ? "span-wide" : ""} ${isSel ? "selected" : ""} ${isDim ? "dimmed" : ""}" data-tid="${esc(tg.id)}">
+          <div class="ping-top">
+            <span class="ping-name"><i class="ping-dot" style="background:${esc(tg.color)}"></i>${label}</span>
+            <span class="pill ${lCls} num">${lossTxt}</span>
+          </div>
+          <div class="ping-mid">
+            <span class="ping-ms ${g} num">${msTxt}</span>
+            <span class="ping-sub num">${d.jitAvg(jitTxt, avgTxt)}</span>
+          </div>
+          ${renderSparkline(tg.points, tg.color)}
+        </button>
+      `;
+    }).join("");
+
+    $("pingGrid").querySelectorAll("button[data-tid]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tid = btn.getAttribute("data-tid");
+        selectedTarget = selectedTarget === tid ? null : tid;
+        renderPingSection();
+      });
+    });
+
+    renderPingChart(targets);
+  }
+
+  function renderPingChart(targets) {
+    const d = t();
+    const svg = $("pingChartSvg");
+    const tip = $("pingTip");
+    const visible = selectedTarget
+      ? targets.filter((tg) => tg.id === selectedTarget)
+      : (pingFilter === "CN" ? targets.filter((tg) => tg.group === "CN") : targets);
+
+    const W = 960, H = 175, padL = 46, padR = 10, padT = 12, padB = 24;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+
+    const maxLen = Math.max(0, ...visible.map((tg) => (tg.points || []).length));
+    if (maxLen === 0) {
+      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--text-3)" font-size="12">${esc(d.pingWait)}</text>`;
+      return;
+    }
+
+    const allMs = [];
+    visible.forEach((tg) => (tg.points || []).forEach((p) => { if (p.ms != null) allMs.push(p.ms); }));
+    let minY = 0, maxY = 200;
+    if (allMs.length) {
+      const lo = Math.min(...allMs), hi = Math.max(...allMs);
+      if (pingFilter === "CN" || (selectedTarget && visible[0]?.group === "CN")) {
+        const margin = Math.max(10, (hi - lo) * 0.25);
+        minY = Math.max(0, Math.floor((lo - margin) / 5) * 5);
+        maxY = Math.ceil((hi + margin) / 5) * 5;
+      } else {
+        minY = 0;
+        maxY = Math.max(10, Math.ceil((hi * 1.15) / 10) * 10);
+      }
+      if (maxY <= minY) maxY = minY + 20;
+    }
+
+    const refTarget = visible.reduce((a, b) => ((b.points?.length || 0) > (a.points?.length || 0) ? b : a), visible[0]);
+    const refPts = refTarget.points || [];
+    const n = refPts.length;
+    const stepX = n > 1 ? plotW / (n - 1) : 0;
+
+    let html = "";
+    for (let i = 0; i <= 3; i++) {
+      const y = padT + (plotH * i) / 3;
+      const val = maxY - ((maxY - minY) * i) / 3;
+      html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" />`;
+      html += `<text x="${padL - 6}" y="${y + 3.5}" text-anchor="end" fill="var(--text-3)" font-size="10" font-family="var(--mono)">${val.toFixed(0)}ms</text>`;
+    }
+
+    const labelEvery = Math.max(1, Math.ceil(n / 7));
+    refPts.forEach((p, idx) => {
+      const x = n > 1 ? padL + idx * stepX : padL + plotW / 2;
+      if (idx % labelEvery === 0 || idx === n - 1) {
+        html += `<text x="${x}" y="${H - 6}" text-anchor="middle" fill="var(--text-3)" font-size="10" font-family="var(--mono)">${fmtHM(p.ts)}</text>`;
+      }
+    });
+
+    for (let idx = 0; idx < n; idx++) {
+      let maxLoss = 0;
+      visible.forEach((tg) => {
+        const pt = (tg.points || [])[idx];
+        if (pt && pt.loss > maxLoss) maxLoss = pt.loss;
+      });
+      if (maxLoss > 0) {
+        const x = n > 1 ? padL + idx * stepX : padL + plotW / 2;
+        const lh = Math.max(5, (maxLoss / 100) * (plotH * 0.45));
+        html += `<rect x="${(x - 2).toFixed(1)}" y="${(padT + plotH - lh).toFixed(1)}" width="4" height="${lh.toFixed(1)}" rx="1.5" fill="var(--red)" opacity="0.7" />`;
+      }
+    }
+
+    visible.forEach((tg) => {
+      const pts = tg.points || [];
+      let pathD = "", lastValid = false;
+      pts.forEach((p, idx) => {
+        const x = n > 1 ? padL + idx * stepX : padL + plotW / 2;
+        if (p.ms != null) {
+          const y = padT + plotH - ((p.ms - minY) / (maxY - minY)) * plotH;
+          pathD += (lastValid ? "L" : "M") + `${x.toFixed(1)},${y.toFixed(1)} `;
+          lastValid = true;
+          if (n <= 3 || p.loss > 0) {
+            html += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${p.loss > 0 ? 3.2 : 2.5}" fill="${p.loss > 0 ? "var(--red)" : esc(tg.color)}" />`;
+          }
+        } else {
+          lastValid = false;
+        }
+      });
+      if (pathD) {
+        html += `<path d="${pathD}" fill="none" stroke="${esc(tg.color)}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" opacity="0.95" />`;
+      }
+    });
+
+    html += `<line id="pingCross" x1="0" y1="${padT}" x2="0" y2="${padT + plotH}" stroke="var(--border-strong)" stroke-dasharray="3,3" opacity="0" />`;
+    const stripW = n > 1 ? stepX : plotW;
+    for (let idx = 0; idx < n; idx++) {
+      const x = n > 1 ? padL + idx * stepX : padL + plotW / 2;
+      const rx = n > 1 ? x - stripW / 2 : padL;
+      html += `<rect class="phit" data-i="${idx}" data-x="${x.toFixed(1)}" x="${Math.max(padL, rx).toFixed(1)}" y="${padT}" width="${stripW.toFixed(1)}" height="${plotH}" fill="transparent" style="cursor:crosshair" />`;
+    }
+
+    svg.innerHTML = html;
+    const cross = svg.querySelector("#pingCross");
+
+    svg.querySelectorAll(".phit").forEach((el) => {
+      const show = (ev) => {
+        const idx = Number(el.getAttribute("data-i"));
+        const cx = el.getAttribute("data-x");
+        if (cross) { cross.setAttribute("x1", cx); cross.setAttribute("x2", cx); cross.setAttribute("opacity", "1"); }
+        const ts = refPts[idx]?.ts;
+        const rowsHtml = visible.map((tg) => {
+          const pt = (tg.points || [])[idx];
+          const val = !pt ? "--" : (pt.ms == null ? `<span style="color:var(--red)">${esc(d.timeout)}</span>` : `${pt.ms.toFixed(1)}ms${pt.loss > 0 ? ` <span style="color:var(--red)">${esc(d.lossShort(pt.loss))}</span>` : ""}`);
+          return `<div class="tip-row"><span class="tip-name"><i class="leg-dot" style="background:${esc(tg.color)};margin:0"></i>${esc(targetDisplayName(tg))}</span><span class="num">${val}</span></div>`;
+        }).join("");
+        tip.innerHTML = `<div style="font-weight:650;margin-bottom:3px;border-bottom:1px solid var(--border);padding-bottom:2px" class="num">${fmtTime(ts)}</div>${rowsHtml}`;
+        const rect = $("pingChartWrap").getBoundingClientRect();
+        const px = Math.min(rect.width - 170, Math.max(6, (ev.clientX || rect.left + rect.width / 2) - rect.left + 12));
+        tip.style.left = px + "px";
+        tip.style.top = "6px";
+        tip.classList.add("show");
+      };
+      el.addEventListener("mouseenter", show);
+      el.addEventListener("mousemove", show);
+      el.addEventListener("click", show);
+      el.addEventListener("mouseleave", () => {
+        tip.classList.remove("show");
+        if (cross) cross.setAttribute("opacity", "0");
+      });
+    });
   }
 
   function deviceLabel(devId) {
@@ -661,68 +1146,84 @@
     const vn = state.vnstat || {};
     const ts = state.tailscale || {};
     const viewer = state.viewer || {};
-    const ifaceName = vn.interface || p.public_iface || "eth0";
     const title = sys.node_name || p.node_name || sys.hostname || "GhostBox";
 
     document.title = `${title} · ${d.pageSuffix}`;
     $("nodeTitle").textContent = title;
-    $("cycleIfaceLabel").textContent = d.cycleTraffic(ifaceName);
-    $("chartTitle").textContent = d.chartTitle(ifaceName);
 
     const dot = $("globalDot");
     const vPill = $("verifiedPill");
     if (p.verified) {
-      dot.className = "brand-dot";
+      dot.className = "brand-orb";
       vPill.className = "pill ok";
       vPill.textContent = d.verifiedOk;
     } else {
-      dot.className = "brand-dot warn";
+      dot.className = "brand-orb warn";
       vPill.className = "pill warn";
       vPill.textContent = d.verifiedWarn;
     }
-    if (ts.ips && ts.ips[0]) $("tsIpPill").textContent = ts.ips[0];
-    $("osInfo").textContent = `${sys.os || "Linux"} · Linux ${sys.kernel || ""}`;
-    $("uptimeInfo").textContent = fmtUptime(p.uptime);
-    $("viewerInfo").textContent = viewer.login ? `${d.viewerPrefix} ${viewer.login}` : "";
+    const osShort = (sys.os || "Linux").replace(" LTS", "");
+    const sshTxt = ts.ssh_enabled === false ? d.sshClosed : (ts.ssh_enabled === true ? d.sshOpen : "");
+    const metaParts = [
+      (ts.ips && ts.ips[0]) || "100.64.0.1",
+      osShort,
+      fmtUptime(p.uptime),
+      sshTxt,
+      viewer.login || "",
+    ].filter(Boolean);
+    $("metaStrip").innerHTML = metaParts.map((m) => `<span>${esc(m)}</span>`).join("");
 
-    const cpu = Math.max(0, Math.min(100, Number(p.cpu || 0)));
-    $("cpuCores").textContent = `${sys.cpu_cores || 1} vCPU`;
-    $("cpuVal").textContent = cpu.toFixed(1) + "%";
-    $("cpuBar").style.width = cpu.toFixed(1) + "%";
-    $("cpuBar").className = barClass(cpu);
-    const ld = sys.load || [0, 0, 0];
-    $("loadVal").textContent = `${ld[0].toFixed(2)} / ${ld[1].toFixed(2)} / ${ld[2].toFixed(2)}`;
-
-    const memPct = p.memory ? (p.used / p.memory) * 100 : 0;
-    $("memPct").textContent = memPct.toFixed(1) + "%";
-    $("memVal").textContent = fmtBytes(p.used);
-    $("memBar").style.width = memPct.toFixed(1) + "%";
-    $("memBar").className = barClass(memPct);
-    $("memTotal").textContent = `${d.total} ${fmtBytes(p.memory)}`;
-    $("swapVal").textContent = `Swap ${fmtBytes(sys.swap_used || 0)} / ${fmtBytes(sys.swap_total || 0)}`;
-
-    const diskPct = p.space ? (p.occupied / p.space) * 100 : 0;
-    $("diskPct").textContent = diskPct.toFixed(1) + "%";
-    $("diskVal").textContent = fmtBytes(p.occupied);
-    $("diskBar").style.width = diskPct.toFixed(1) + "%";
-    $("diskBar").className = barClass(diskPct);
-    $("diskFree").textContent = `${d.free} ${fmtBytes((p.space || 0) - (p.occupied || 0))}`;
-    $("diskTotal").textContent = `${d.total} ${fmtBytes(p.space)}`;
-
+    const quotaGb = Number(state.quota_gb || 1000);
+    const quotaBytes = Number(state.quota_bytes || (quotaGb * GIB));
     const hist = p.history || {};
     const days = hist.days || [];
     const today = days.length ? days[days.length - 1] : { rx: 0, tx: 0 };
     const vnTot = vn.total || { rx: p.rx || 0, tx: p.tx || 0 };
-    const totAll = (vnTot.rx || 0) + (vnTot.tx || 0);
-    const rxPct = totAll ? ((vnTot.rx || 0) / totAll) * 100 : 50;
-    $("cycleSince").textContent = hist.since ? `${d.since} ${hist.since}` : "";
-    $("cycleVal").textContent = fmtBytes(hist.cycle || totAll);
-    $("rxRatioBar").style.width = rxPct.toFixed(1) + "%";
-    $("todayVal").textContent = `${d.today} ${fmtBytes((today.rx || 0) + (today.tx || 0))}`;
-    $("totalRxTx").textContent = `↓${fmtBytes(vnTot.rx)} / ↑${fmtBytes(vnTot.tx)}`;
+    const rxBytes = Number(p.rx || vnTot.rx || 0);
+    const txBytes = Number(p.tx || vnTot.tx || 0);
+    const usedBytes = Number(hist.cycle || (rxBytes + txBytes));
+    const totalPct = Math.min(100, (usedBytes / quotaBytes) * 100);
+    const rxShare = (rxBytes + txBytes) > 0 ? (rxBytes / (rxBytes + txBytes)) : 0.5;
+    const visualPct = usedBytes > 0 ? Math.max(1.4, totalPct) : 0;
+    const remainBytes = Math.max(0, quotaBytes - usedBytes);
+
+    $("cycleVal").textContent = `${fmtGBNum(usedBytes)} GB`;
+    $("quotaMaxLabel").textContent = `/ ${quotaGb} GB`;
+    const qPill = $("quotaPctPill");
+    qPill.textContent = `${totalPct.toFixed(1)}%`;
+    qPill.className = `pill ${totalPct >= 85 ? "err" : (totalPct >= 65 ? "warn" : "ok")} num`;
+    $("quotaRxSeg").style.width = `${(visualPct * rxShare).toFixed(2)}%`;
+    $("quotaTxSeg").style.width = `${(visualPct * (1 - rxShare)).toFixed(2)}%`;
+    $("quotaRemain").textContent = d.remainToday(fmtGBNum(remainBytes), fmtBytes((today.rx || 0) + (today.tx || 0), true));
+    $("totalRxTx").textContent = `↓${fmtGBNum(rxBytes)}G ↑${fmtGBNum(txBytes)}G`;
+
+    const cpu = Math.max(0, Math.min(100, Number(p.cpu || 0)));
+    $("cpuVal").textContent = cpu.toFixed(1) + "%";
+    $("cpuBar").style.width = cpu.toFixed(1) + "%";
+    $("cpuBar").className = barClass(cpu);
+    const ld = sys.load || [0, 0, 0];
+    $("loadVal").textContent = `Load ${ld[0].toFixed(2)}/${ld[1].toFixed(2)}`;
+    $("cpuCores").textContent = `${sys.cpu_cores || 1} vCPU`;
+
+    const memPct = p.memory ? (p.used / p.memory) * 100 : 0;
+    $("memPct").textContent = memPct.toFixed(0) + "%";
+    $("memBar").style.width = memPct.toFixed(1) + "%";
+    $("memBar").className = barClass(memPct);
+    $("memVal").textContent = `${fmtBytes(p.used, true)}/${fmtBytes(p.memory, true)}`;
+    $("swapVal").textContent = `Swap ${fmtBytes(sys.swap_used || 0, true)}`;
+
+    const diskPct = p.space ? (p.occupied / p.space) * 100 : 0;
+    $("diskPct").textContent = diskPct.toFixed(0) + "%";
+    $("diskBar").style.width = diskPct.toFixed(1) + "%";
+    $("diskBar").className = barClass(diskPct);
+    $("diskVal").textContent = `${fmtBytes(p.occupied, true)}/${fmtBytes(p.space, true)}`;
+    $("diskFree").textContent = `${d.freePrefix} ${fmtBytes((p.space || 0) - (p.occupied || 0), true)}`;
+
+    renderPingSection();
 
     const clients = p.clients || [];
     const onlineCnt = clients.filter((c) => c.online).length;
+    const sumClientTraffic = clients.reduce((acc, c) => acc + (c.download || 0) + (c.upload || 0), 0);
     $("onlineCountPill").textContent = d.onlineCount(onlineCnt, clients.length);
     $("devGrid").innerHTML = clients.map((c) => {
       const label = esc(c.label || c.id);
@@ -731,67 +1232,74 @@
       const badge = c.paused
         ? `<span class="pill warn">${d.paused}</span>`
         : (c.online ? `<span class="pill ok">${d.online}</span>` : `<span class="pill muted">${d.offline}</span>`);
+      const devTot = (c.download || 0) + (c.upload || 0);
+      const sharePct = sumClientTraffic > 0 ? (devTot / sumClientTraffic) * 100 : 0;
       const nextAct = c.paused ? "resume" : "pause";
       const btnCls = c.paused ? "btn dev-btn success" : "btn dev-btn danger";
       const btnTxt = c.paused ? d.resumeBtn : d.pauseBtn;
       return `
         <div class="dev-card ${stClass}">
           <div class="dev-top">
-            <div class="dev-name"><span class="pulse ${pulseClass}"></span><span>${devIcon(c.id)} ${label}</span></div>
+            <span class="dev-name"><span class="pulse ${pulseClass}"></span>${devIcon(c.id)} ${label}</span>
             ${badge}
           </div>
-          <div class="dev-stats">
-            <div class="dev-stat">
-              <div class="dev-stat-k">${d.dl}</div>
-              <div class="dev-stat-v num">${fmtBytes(c.download || 0)}</div>
-            </div>
-            <div class="dev-stat">
-              <div class="dev-stat-k">${d.ul}</div>
-              <div class="dev-stat-v num">${fmtBytes(c.upload || 0)}</div>
-            </div>
-          </div>
+          <div class="dev-traffic num">↓${fmtBytes(c.download || 0, true)} · ↑${fmtBytes(c.upload || 0, true)}</div>
+          <div class="bar" style="height:3px"><div class="bar-fill" style="width:${sharePct.toFixed(1)}%;background:linear-gradient(90deg,var(--blue),var(--purple))"></div></div>
           <button class="${btnCls}" type="button" data-dev="${esc(c.id)}" data-act="${nextAct}">${btnTxt}</button>
         </div>
       `;
     }).join("");
 
     $("devGrid").querySelectorAll("button[data-dev]").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        openConfirm(btn.getAttribute("data-dev"), btn.getAttribute("data-act"));
-      });
+      btn.addEventListener("click", () => openConfirm(btn.getAttribute("data-dev"), btn.getAttribute("data-act")));
     });
 
     const svcs = p.services || {};
     const svcEntries = Object.entries(svcs);
     const activeSvcs = svcEntries.filter(([, ok]) => ok).length;
+    const allHealthy = activeSvcs === svcEntries.length && p.verified;
+    const peerTotal = 1 + (ts.peers || []).length;
+
+    const opsPill = $("opsSummaryPill");
+    opsPill.textContent = d.opsSummary(activeSvcs, svcEntries.length, peerTotal, p.verified);
+    opsPill.className = `pill ${allHealthy ? "ok" : "warn"} num`;
+
+    const details = $("opsDetails");
+    if (!userToggledDrawer) {
+      details.open = !allHealthy || window.innerWidth > 640;
+      updateDrawerChev();
+    }
+
     $("svcSummary").textContent = d.svcRunning(activeSvcs, svcEntries.length);
     $("svcGrid").innerHTML = svcEntries.map(([name, ok]) => `
-      <div class="svc-item">
-        <span class="svc-name" title="${esc(name)}">${esc(name)}</span>
-        <span class="pill ${ok ? "ok" : "err"}">${ok ? "active" : "down"}</span>
+      <div class="svc-item" title="${esc(name)}">
+        <span class="svc-label">${esc(d.svc[name] || name)}</span>
+        <span class="svc-dot ${ok ? "" : "down"}"></span>
       </div>
     `).join("");
 
     $("tsStatePill").textContent = ts.state || "Unknown";
     const peers = ts.peers || [];
+    const sshBadge = ts.ssh_enabled === false
+      ? `<span class="pill ok">${d.only443}</span>`
+      : (ts.ssh_enabled === true ? `<span class="pill warn">${d.sshOnShort}</span>` : "");
+    const autoBadge = ts.auto_update ? `<span class="pill info">${d.autoUpdate}</span>` : "";
     const selfRow = `
       <div class="peer-row">
         <div class="peer-main">
           <span class="pulse ${ts.online ? "on" : ""}"></span>
           <div>
-            <div class="peer-host">${esc(ts.hostname || title)} <span class="pill info" style="margin-left:4px">${d.thisVps}</span></div>
-            <div class="peer-ip num">${esc((ts.ips || []).join(" · "))}</div>
+            <div class="peer-host">${esc(ts.hostname || title || "vps-node")} <span class="pill info">${d.vpsTag}</span></div>
+            <div class="peer-ip num">${esc((ts.ips && ts.ips[0]) || "100.64.0.1")}</div>
           </div>
         </div>
-        <div class="peer-right">
-          <span class="pill ${ts.key_expiry ? "warn" : "ok"}">${ts.key_expiry ? d.keyExpires : d.keyNever}</span>
-        </div>
+        <div class="peer-right">${sshBadge}${autoBadge}</div>
       </div>
     `;
     const peerRows = peers.map((pr) => {
       const connBadge = pr.conn_type === "direct"
         ? `<span class="pill ok">${d.direct}</span>`
-        : (pr.conn_type === "relay" ? `<span class="pill warn">DERP ${esc(pr.relay)}</span>` : `<span class="pill muted">${d.idle}</span>`);
+        : (pr.conn_type === "relay" ? `<span class="pill warn">DERP</span>` : `<span class="pill muted">${d.idle}</span>`);
       return `
         <div class="peer-row">
           <div class="peer-main">
@@ -802,34 +1310,33 @@
             </div>
           </div>
           <div class="peer-right">
-            <span class="num">↓${fmtBytes(pr.rx)} ↑${fmtBytes(pr.tx)}</span>
+            <span class="num">↓${fmtBytes(pr.rx, true)} ↑${fmtBytes(pr.tx, true)}</span>
             ${connBadge}
           </div>
         </div>
       `;
     }).join("");
-    $("peerList").innerHTML = selfRow + (peerRows || `<div class="card-sub" style="padding:6px">${d.noPeers}</div>`);
+    $("peerList").innerHTML = selfRow + (peerRows || `<div class="card-sub">${d.noPeers}</div>`);
 
     const audit = p.audit || {};
     const checks = audit.checks || {};
-    $("auditUpdated").textContent = `${d.sampled} ${fmtTime(audit.saved)}`;
+    $("auditUpdated").textContent = fmtHM(audit.saved);
     const order = ["ssh", "peers", "exposure", "config", "updates", "kernel", "microcode", "backup"];
     $("chkGrid").innerHTML = order.filter((k) => k in checks).map((k) => {
       const v = checks[k];
       const cls = v === "ok" ? "ok" : (v === "change" || v === "failed" ? "err" : (v === "pending" || v === "stale" ? "warn" : "muted"));
-      const txt = d.st[v] || esc(v);
-      return `<div class="chk"><span class="chk-k">${d.chk[k] || esc(k)}</span><span class="chk-v ${cls}">${txt}</span></div>`;
+      return `<div class="chk"><span class="chk-k">${esc(d.chk[k] || k)}</span><span class="chk-v ${cls}">${esc(d.st[v] || v)}</span></div>`;
     }).join("");
 
     const cnts = audit.counts || {};
     $("auditSummary").innerHTML = `
-      <span class="pill ${cnts.login > 0 ? "err" : "muted"} num">${d.cLogin}: ${cnts.login ?? 0}</span>
-      <span class="pill ${cnts.config > 0 ? "warn" : "muted"} num">${d.cConfig}: ${cnts.config ?? 0}</span>
-      <span class="pill ${cnts.traffic > 0 ? "warn" : "muted"} num">${d.cTraffic}: ${cnts.traffic ?? 0}</span>
-      <span class="pill ${cnts.unknown > 0 ? "err" : "muted"} num">${d.cUnknown}: ${cnts.unknown ?? 0}</span>
+      <span class="pill ${cnts.login > 0 ? "err" : "muted"} num">${d.cLogin}:${cnts.login ?? 0}</span>
+      <span class="pill ${cnts.config > 0 ? "warn" : "muted"} num">${d.cConfig}:${cnts.config ?? 0}</span>
+      <span class="pill ${cnts.traffic > 0 ? "warn" : "muted"} num">${d.cTraffic}:${cnts.traffic ?? 0}</span>
+      <span class="pill ${cnts.unknown > 0 ? "err" : "muted"} num">${d.cUnknown}:${cnts.unknown ?? 0}</span>
     `;
 
-    const evs = (audit.events || []).slice(0, 20);
+    const evs = (audit.events || []).slice(0, 16);
     $("eventList").innerHTML = evs.length ? evs.map((e) => {
       const [label, sev] = d.ev[e.code] || [e.code, "muted"];
       const badgeCls = sev === "ok" ? "ok" : (sev === "err" ? "err" : (sev === "warn" ? "warn" : "muted"));
@@ -844,37 +1351,52 @@
       `;
     }).join("") : `<div class="card-sub">${d.noEvents}</div>`;
 
-    renderChart();
+    renderTrafficChart();
   }
 
-  function renderChart() {
+  function renderTrafficChart() {
     const d = t();
     const svg = $("chartSvg");
     const tip = $("chartTip");
     const vn = (state && state.vnstat) || {};
     const rows = vn[chartMode] || [];
-    const W = 900, H = 220, padL = 56, padR = 12, padT = 14, padB = 28;
+    const sumRx = rows.reduce((a, r) => a + (r.rx || 0), 0);
+    const sumTx = rows.reduce((a, r) => a + (r.tx || 0), 0);
+    $("vnWindowSum").textContent = `↓${fmtBytes(sumRx, true)} / ↑${fmtBytes(sumTx, true)}`;
+
+    const W = 960, H = 165, padL = 52, padR = 10, padT = 12, padB = 24;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
 
     if (!rows.length) {
-      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--text-3)" font-size="13">${d.noChart}</text>`;
+      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="var(--text-3)" font-size="12">${esc(d.noChart)}</text>`;
       return;
     }
 
     const maxV = Math.max(1024, ...rows.map((r) => Math.max(r.rx, r.tx)));
-    let out = "";
-    for (let i = 0; i <= 4; i++) {
-      const y = padT + (plotH * i) / 4;
-      const val = maxV * (1 - i / 4);
-      out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" />`;
-      out += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="var(--text-3)" font-size="10.5" font-family="var(--mono)">${fmtBytes(val)}</text>`;
+    let html = `
+      <defs>
+        <linearGradient id="gRx" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.95"/>
+          <stop offset="100%" stop-color="#0284c7" stop-opacity="0.72"/>
+        </linearGradient>
+        <linearGradient id="gTx" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#a78bfa" stop-opacity="0.95"/>
+          <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.72"/>
+        </linearGradient>
+      </defs>
+    `;
+    for (let i = 0; i <= 3; i++) {
+      const y = padT + (plotH * i) / 3;
+      const val = maxV * (1 - i / 3);
+      html += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--border)" stroke-dasharray="3,3" />`;
+      html += `<text x="${padL - 6}" y="${y + 3.5}" text-anchor="end" fill="var(--text-3)" font-size="10" font-family="var(--mono)">${fmtBytes(val, true)}</text>`;
     }
 
     const step = plotW / rows.length;
     const barW = Math.max(4, Math.min(18, step * 0.36));
-    const labelEvery = Math.max(1, Math.ceil(rows.length / 8));
+    const labelEvery = Math.max(1, Math.ceil(rows.length / 7));
 
     rows.forEach((r, idx) => {
       const cx = padL + idx * step + step / 2;
@@ -882,30 +1404,29 @@
       const hTx = (r.tx / maxV) * plotH;
       const yRx = padT + plotH - hRx;
       const yTx = padT + plotH - hTx;
-      out += `<rect x="${cx - barW - 1}" y="${yRx}" width="${barW}" height="${Math.max(1.5, hRx)}" rx="2.5" fill="var(--blue)" opacity="0.9" />`;
-      out += `<rect x="${cx + 1}" y="${yTx}" width="${barW}" height="${Math.max(1.5, hTx)}" rx="2.5" fill="var(--purple)" opacity="0.88" />`;
+      html += `<rect x="${cx - barW - 1.2}" y="${yRx}" width="${barW}" height="${Math.max(2, hRx)}" rx="2.5" fill="url(#gRx)" />`;
+      html += `<rect x="${cx + 1.2}" y="${yTx}" width="${barW}" height="${Math.max(2, hTx)}" rx="2.5" fill="url(#gTx)" />`;
       if (idx % labelEvery === 0 || idx === rows.length - 1) {
-        out += `<text x="${cx}" y="${H - 8}" text-anchor="middle" fill="var(--text-3)" font-size="10.5" font-family="var(--mono)">${esc(r.label)}</text>`;
+        html += `<text x="${cx}" y="${H - 6}" text-anchor="middle" fill="var(--text-3)" font-size="10" font-family="var(--mono)">${esc(r.label)}</text>`;
       }
-      out += `<rect class="hit" data-i="${idx}" x="${padL + idx * step}" y="${padT}" width="${step}" height="${plotH}" fill="transparent" style="cursor:pointer" />`;
+      html += `<rect class="hit" data-i="${idx}" x="${padL + idx * step}" y="${padT}" width="${step}" height="${plotH}" fill="transparent" style="cursor:pointer" />`;
     });
 
-    svg.innerHTML = out;
+    svg.innerHTML = html;
 
     svg.querySelectorAll(".hit").forEach((el) => {
       const show = (ev) => {
         const r = rows[Number(el.getAttribute("data-i"))];
-        const cur = t();
         tip.innerHTML = `
-          <div style="font-weight:650;margin-bottom:4px" class="num">${esc(r.label)}</div>
-          <div class="num" style="color:var(--blue)">${cur.rx}: ${fmtBytes(r.rx)}</div>
-          <div class="num" style="color:var(--purple)">${cur.tx}: ${fmtBytes(r.tx)}</div>
-          <div class="num" style="color:var(--text-2);margin-top:2px;border-top:1px solid var(--border);padding-top:3px">${cur.sum}: ${fmtBytes(r.rx + r.tx)}</div>
+          <div style="font-weight:650;margin-bottom:3px" class="num">${esc(r.label)}</div>
+          <div class="num" style="color:var(--blue)">${d.rx}: ${fmtBytes(r.rx)}</div>
+          <div class="num" style="color:var(--purple)">${d.tx}: ${fmtBytes(r.tx)}</div>
+          <div class="num" style="color:var(--text-2);margin-top:2px;border-top:1px solid var(--border);padding-top:2px">${d.sum}: ${fmtBytes(r.rx + r.tx)}</div>
         `;
         const rect = $("chartWrap").getBoundingClientRect();
-        const x = Math.min(rect.width - 175, Math.max(8, (ev.clientX || rect.left + rect.width / 2) - rect.left + 12));
+        const x = Math.min(rect.width - 170, Math.max(6, (ev.clientX || rect.left + rect.width / 2) - rect.left + 12));
         tip.style.left = x + "px";
-        tip.style.top = "10px";
+        tip.style.top = "6px";
         tip.classList.add("show");
       };
       el.addEventListener("mouseenter", show);
@@ -916,8 +1437,8 @@
   }
 
   function openConfirm(dev, act) {
-    pendingAction = { dev, act };
     const d = t();
+    pendingAction = { dev, act };
     const name = deviceLabel(dev);
     const isPause = act === "pause";
     $("modalTitle").textContent = isPause ? d.pauseTitle(name) : d.resumeTitle(name);
@@ -936,8 +1457,8 @@
 
   async function runAction() {
     if (!pendingAction) return;
-    const { dev, act } = pendingAction;
     const d = t();
+    const { dev, act } = pendingAction;
     const btn = $("modalConfirm");
     btn.disabled = true;
     btn.textContent = d.working;
@@ -976,14 +1497,27 @@
 
   function resetTimer() {
     clearInterval(timer);
-    if (autoRefresh) timer = setInterval(() => fetchStatus(false), 5000);
+    if (autoRefresh) {
+      timer = setInterval(() => {
+        fetchStatus(false);
+        measureLocalRtt();
+      }, 5000);
+    }
   }
 
-  $("refreshBtn").addEventListener("click", () => { fetchStatus(true); showToast(t().refreshed); });
+  $("opsDetails").addEventListener("toggle", () => {
+    userToggledDrawer = true;
+    updateDrawerChev();
+  });
+  $("refreshBtn").addEventListener("click", () => {
+    fetchStatus(true);
+    measureLocalRtt();
+    showToast(t().refreshed);
+  });
   $("autoBtn").addEventListener("click", () => {
     autoRefresh = !autoRefresh;
+    $("autoBtn").textContent = autoRefresh ? "5s" : t().autoOff;
     $("autoBtn").classList.toggle("active", autoRefresh);
-    applyStaticLabels();
     resetTimer();
   });
   $("langBtn").addEventListener("click", () => setLang(lang === "en" ? "zh-TW" : "en"));
@@ -991,21 +1525,31 @@
     const cur = document.documentElement.getAttribute("data-theme");
     setTheme(cur === "dark" ? "light" : "dark");
   });
+  $("pingFilterTabs").querySelectorAll(".tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      pingFilter = tab.getAttribute("data-filter");
+      selectedTarget = null;
+      $("pingFilterTabs").querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === tab));
+      renderPingSection();
+    });
+  });
   $("chartTabs").querySelectorAll(".tab").forEach((tab) => {
     tab.addEventListener("click", () => {
       chartMode = tab.getAttribute("data-mode");
       $("chartTabs").querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === tab));
-      renderChart();
+      renderTrafficChart();
     });
   });
   $("modalCancel").addEventListener("click", closeConfirm);
   $("modalMask").addEventListener("click", (e) => { if (e.target === $("modalMask")) closeConfirm(); });
   $("modalConfirm").addEventListener("click", runAction);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeConfirm(); });
+  window.addEventListener("resize", () => { if (state) renderPingSection(); });
 
   setTheme(localStorage.getItem("svp_theme") || "dark");
   applyStaticLabels();
   fetchStatus(true);
+  measureLocalRtt();
   resetTimer();
 })();
 </script>

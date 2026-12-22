@@ -19,11 +19,28 @@ class DashboardSecurityTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         tmp_path = Path(self.tmp.name)
 
+        self._saved_env = {
+            k: os.environ.get(k)
+            for k in (
+                "SVP_PING_AUTOSTART",
+                "SVP_PING_STATE_FILE",
+                "SVP_ALLOWED_TS_LOGINS",
+                "SVP_ALLOWED_TS_HOST",
+                "SVP_QUOTA_GB",
+            )
+        }
+        os.environ["SVP_PING_AUTOSTART"] = "0"
+        os.environ["SVP_PING_STATE_FILE"] = str(tmp_path / "ping-state.json")
+        os.environ.pop("SVP_ALLOWED_TS_LOGINS", None)
+        os.environ.pop("SVP_ALLOWED_TS_HOST", None)
+        os.environ.pop("SVP_QUOTA_GB", None)
+
         self.manifest_file = tmp_path / "manifest.json"
         self.manifest_file.write_text(
             json.dumps({
                 "node_name": "Example-Node",
                 "public_iface": "ens3",
+                "quota_gb": 1000,
                 "devices": [
                     {"id": "mac", "label": "Primary Mac"},
                     {"id": "work", "label": "Work Laptop"},
@@ -85,7 +102,15 @@ print(json.dumps({{
         ns["MANIFEST_PATH"] = self.manifest_file
         ns["PANEL_BIN"] = str(self.mock_panel)
         ns["read_vnstat"] = lambda public_iface="eth0": {"interface": public_iface, "total": {"rx": 1, "tx": 2}}
-        ns["read_tailscale"] = lambda fallback_host="vps": {"state": "Running", "hostname": "my-vps", "ips": ["100.64.0.10"], "online": True, "peers": []}
+        ns["read_tailscale"] = lambda fallback_host="vps-node": {
+            "state": "Running",
+            "hostname": "vps-node",
+            "ips": ["100.64.0.1"],
+            "online": True,
+            "ssh_enabled": False,
+            "auto_update": True,
+            "peers": [],
+        }
         ns["read_extra_services"] = lambda: {"tailscaled.service": True, "svp-dashboard.service": True}
 
         self.httpd = ThreadingHTTPServer(("127.0.0.1", 0), self.mod["DashboardHandler"])
@@ -97,6 +122,11 @@ print(json.dumps({{
         self.httpd.shutdown()
         self.httpd.server_close()
         self.thread.join(timeout=2)
+        for k, v in self._saved_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
         self.tmp.cleanup()
 
     def _req(self, method, path, headers=None):
@@ -109,7 +139,7 @@ print(json.dumps({{
         finally:
             conn.close()
 
-    def test_health_open_and_identity_gate(self):
+    def test_health_open_and_identity_gate_with_ping_and_quota(self):
         code, body = self._req("GET", "/api/health")
         self.assertEqual(code, 200)
         self.assertTrue(json.loads(body)["ok"])
@@ -125,15 +155,37 @@ print(json.dumps({{
         data = json.loads(body)
         self.assertEqual([c["id"] for c in data["panel"]["clients"]], ["mac", "work"])
         self.assertEqual(data["system"]["node_name"], "Example-Node")
+        self.assertEqual(data["quota_gb"], 1000)
+        self.assertEqual(data["quota_bytes"], 1000 * (1024 ** 3))
+        self.assertEqual(data["ping"]["interval_sec"], 30)
+        self.assertEqual(data["ping"]["window_min"], 60)
+        self.assertEqual(len(data["ping"]["targets"]), 5)
+        self.assertIs(data["tailscale"]["ssh_enabled"], False)
+        self.assertIs(data["tailscale"]["auto_update"], True)
+
+    def test_env_allowlist_and_origin_override(self):
+        os.environ["SVP_ALLOWED_TS_LOGINS"] = "ops@example.com"
+        os.environ["SVP_ALLOWED_TS_HOST"] = "alt-node.tailnet-example.ts.net"
+        code, _ = self._req("GET", "/api/status?fresh=1", headers={"Tailscale-User-Login": "ops@example.com"})
+        self.assertEqual(code, 200)
+
+        code, _ = self._req(
+            "POST",
+            "/api/device/work/pause",
+            headers={
+                "Tailscale-User-Login": "ops@example.com",
+                "X-Svp-Action": "1",
+                "Origin": "https://alt-node.tailnet-example.ts.net",
+            },
+        )
+        self.assertEqual(code, 200)
 
     def test_csrf_origin_and_verified_conflict_guards(self):
         auth = {"Tailscale-User-Login": "you@example.com"}
 
-        # Missing X-Svp-Action -> 403
         code, _ = self._req("POST", "/api/device/work/pause", headers=auth)
         self.assertEqual(code, 403)
 
-        # Cross-site Origin -> 403
         code, _ = self._req(
             "POST",
             "/api/device/work/pause",
@@ -141,7 +193,6 @@ print(json.dumps({{
         )
         self.assertEqual(code, 403)
 
-        # Unknown device -> 404
         code, _ = self._req(
             "POST",
             "/api/device/unknown/pause",
@@ -149,7 +200,6 @@ print(json.dumps({{
         )
         self.assertEqual(code, 404)
 
-        # Authorized valid pause -> 200
         code, body = self._req(
             "POST",
             "/api/device/work/pause",
@@ -159,7 +209,6 @@ print(json.dumps({{
         work = next(c for c in json.loads(body)["panel"]["clients"] if c["id"] == "work")
         self.assertTrue(work["paused"])
 
-        # Unverified baseline -> 409 Conflict
         self.state_file.write_text(json.dumps({"verified": False, "paused": ["work"]}), encoding="utf-8")
         code, _ = self._req(
             "POST",

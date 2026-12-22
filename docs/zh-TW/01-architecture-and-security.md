@@ -29,6 +29,9 @@ GhostBox 將 VPS 劃分為**嚴格隔離的兩條平面**：
    - 本機透過 `client/wg-dualstack-proxy.py` 啟動免 Root 使用者態 `sing-box` WireGuard 隧道作為 SSH `ProxyCommand`：
      - 設定檔經匿名記憶體管道 `/dev/fd/<n>` 傳入，不在磁碟遺留任何含私鑰的暫存檔；
      - 具備 IPv6 路由時自動優先走 IPv6，若 3.5 秒內未收到遠端 SSH Banner 則無縫回退 IPv4（複用同一 TCP 連線，不產生多餘失敗登入紀錄）。
+   - **選配 Tailscale Serve 嚴格收口（`tailscale0` 僅放行 TCP `443`）**：
+     - 啟用選配內網 Web 控制台時，`nftables` 將 `tailscale0` 入站規則收斂為 `iifname "tailscale0" tcp dport 443 counter accept` 與 `udp dport 41641 counter accept`（供 P2P 直連穿透）。
+     - 強制執行 `tailscale set --ssh=false`，確保 SSH 管理永遠僅限於獨立的 `wg0` WireGuard 隧道，不從 `tailscale0` 暴露。
 
 ---
 

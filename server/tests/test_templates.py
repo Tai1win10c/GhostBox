@@ -9,7 +9,15 @@ import unittest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TEMPLATES_DIR = REPO_ROOT / 'server' / 'templates'
 
-ALLOWED_IPV4 = frozenset({'1.1.1.1', '223.5.5.5'})
+# Public DNS ping probe targets (Cloudflare, Alibaba, CT/CU/CM)
+ALLOWED_IPV4 = frozenset({
+    '1.1.1.1',
+    '223.5.5.5',
+    '202.96.209.133',
+    '202.96.128.86',
+    '221.12.1.227',
+    '211.136.112.50',
+})
 ALLOWED_EMAIL_DOMAINS = frozenset({'example.com', 'users.noreply.github.com'})
 
 SECRET_PATTERNS = (
@@ -17,7 +25,7 @@ SECRET_PATTERNS = (
     re.compile(r'\b(?:gho|ghp|ghu|ghs)_[A-Za-z0-9]{20,}\b'),
     re.compile(r'\bgithub_pat_[A-Za-z0-9_]{20,}\b'),
     re.compile(r'\bAKIA[0-9A-Z]{16}\b'),
-    re.compile(r'/Users/[A-Za-z0-9._-]+/'),
+    re.compile(r'/Users/(?!\[)[A-Za-z0-9._-]+/'),
     re.compile(r'\b[A-Za-z0-9._-]+@[^\s"\']+\.local\b', re.IGNORECASE),
 )
 EMAIL_RE = re.compile(r'\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b')
@@ -85,6 +93,17 @@ class TemplateAndSanitizationTests(unittest.TestCase):
                 parsed = json.loads(text)
                 self.assertEqual(parsed['services'][0]['type'], 'api')
                 self.assertEqual(parsed['services'][0]['listen'], '127.0.0.1')
+
+        ts_rules = (
+            '        iifname "tailscale0" tcp dport 443 counter accept\n'
+            '        udp dport 41641 counter accept\n'
+        )
+        nft_ts = (TEMPLATES_DIR / 'nftables.conf.tpl').read_text(encoding='utf-8')
+        for k, v in {**replacements, '@TAILSCALE_RULES@': ts_rules}.items():
+            nft_ts = nft_ts.replace(k, v)
+        self.assertEqual(re.findall(r'@[A-Z0-9_]+@', nft_ts), [])
+        self.assertIn('iifname "tailscale0" tcp dport 443 counter accept', nft_ts)
+        self.assertNotIn('iifname "tailscale0" accept', nft_ts)
 
     def test_zero_secrets_or_personal_ips_in_repository(self):
         skip_dirs = {'.git', '.build', 'dist', '__pycache__'}

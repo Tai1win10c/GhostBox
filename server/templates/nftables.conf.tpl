@@ -27,6 +27,10 @@ table inet svp {
         iifname "@WG_IFACE@" ip saddr @WG_PANEL_HOST@ ip daddr @WG_SERVER_HOST@ tcp dport 22 counter accept
         iifname "@WG_IFACE@" ip saddr @WG_ADMIN_HOST@ ip daddr @WG_SERVER_HOST@ tcp dport 22 counter accept
 
+        # Optional Tailscale Serve ingress (when enabled) strictly allows:
+        #   iifname "tailscale0" tcp dport 443 counter accept
+        #   udp dport 41641 counter accept
+        # Tailscale SSH stays disabled; SSH remains strictly WireGuard-only.
 @TRANSITIONAL_SSH_RULE@@TAILSCALE_RULES@        counter drop
     }
 

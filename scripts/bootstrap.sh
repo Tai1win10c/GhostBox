@@ -232,6 +232,7 @@ manifest = {
     "public_port": vless_port,
     "local_tls_port": local_tls_port,
     "meter_port": meter_port,
+    "quota_gb": int(os.environ["SVP_MONTHLY_QUOTA_GB"]),
     "devices": [{"id": d["id"], "label": d["label"]} for d in devices],
     "dashboard": {
         "enabled": False,
@@ -368,6 +369,7 @@ c_common = {
         "defaultResetDay": int(os.environ["SVP_BILLING_RESET_DAY"]),
         "loonNodeName": None,
         "consoleURL": os.environ["SVP_CONSOLE_URL"] or None,
+        "dashboardURL": None,
         "deviceLabels": {d["id"]: d["label"] for d in devices},
     }, indent=2, ensure_ascii=False) + "\n",
     encoding="utf-8",

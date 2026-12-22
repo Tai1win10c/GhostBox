@@ -77,6 +77,32 @@ func replay() {
     precondition(items.first?.title.hasPrefix("History") == true)
 }
 
+func pingDecoding() {
+    let raw = """
+    {"ok":true,"quota_gb":1000,"quota_bytes":1000000000000,
+     "panel":{"now":1797915183,"uptime":100,"cpu":5.0,"memory":2000,"used":500,"space":2000,"occupied":300,
+              "rx":1000,"tx":1000,"peers":2,"clients":[{"id":"mac","paused":false},{"id":"iphone","paused":false},{"id":"work","paused":false},{"id":"android","paused":false}],
+              "verified":true,"reboot":false,"services":{"svp-reality.service":true},"history":null},
+     "ping":{"interval_sec":30,"window_min":60,"updated_at":1797915180,"targets":[
+       {"id":"sh_ct","name":"Shanghai Telecom","short":"SH Telecom","group":"CN","ip":"202.96.209.133","color":"#38bdf8",
+        "last_ms":131.6,"last_jitter":0.1,"last_loss":0.0,"avg_ms":131.6,"max_ms":131.6,"loss_1h":0.0,
+        "points":[{"ts":1797915180,"ms":131.6,"jitter":0.1,"loss":0.0}]}]},
+     "tailscale":{"state":"Running","hostname":"vps-node","ips":["100.64.0.1"],"online":true,"ssh_enabled":false,"auto_update":true,"peers":[]}}
+    """.data(using: .utf8)!
+    let env = try! JSONDecoder().decode(DashboardEnvelope.self, from: raw)
+    precondition(env.ok && env.quota_gb == 1000 && env.panel.verified)
+    precondition(env.ping?.targets.count == 1 && env.ping?.targets.first?.shortName == "SH Telecom")
+    precondition(env.tailscale?.ssh_enabled == false && env.tailscale?.auto_update == true)
+
+    var cfg = ProfileConfig()
+    cfg.dashboardURL = "https://my-vps.tailnet-example.ts.net"
+    precondition(cfg.validatedDashboardURL?.host == "my-vps.tailnet-example.ts.net")
+    cfg.dashboardURL = "http://evil.example.com"
+    precondition(cfg.validatedDashboardURL == nil)
+    cfg.dashboardURL = "http://127.0.0.1:8788"
+    precondition(cfg.validatedDashboardURL?.host == "127.0.0.1")
+}
+
 @MainActor func testCalibration() {
     precondition(Bundle.main.bundleIdentifier != "local.ghostbox.VPSMonitor")
     let m = Monitor(profile: ProfileConfig())
@@ -136,14 +162,16 @@ func noDeviceInjection() async {
     @MainActor static func main() async {
         quotas()
         replay()
+        pingDecoding()
         testCalibration()
         if CommandLine.arguments.contains("--live") {
             do {
-                let s = try await Connection.fetch()
+                let env = try await Connection.fetchEnvelope()
+                let s = env.snapshot
                 guard let a = s.audit, let h = s.history else { fatalError("missing audit") }
                 let m = Meter(h, day: 1, calibration: nil)
                 precondition(s.verified && s.peers == 2 && a.checks["ssh"] == "ok")
-                print("Live panel decoded", m.used, s.rx + s.tx, a.checks, a.counts)
+                print("Live panel decoded via \(env.channel.rawValue) (rtt=\(env.rttMs.map(String.init) ?? "nil")ms)", m.used, s.rx + s.tx, "pingTargets=", env.ping?.targets.count ?? 0)
             } catch {
                 print("Live fetch failed")
                 exit(1)
@@ -151,6 +179,6 @@ func noDeviceInjection() async {
         }
         staleDataLocksAndAlarm()
         await noDeviceInjection()
-        print("quota, stale state, action validation passed")
+        print("quota, ping, stale state, action validation passed")
     }
 }

@@ -76,6 +76,10 @@ import SwiftUI
 
     @Published var pending: Device?
     @Published var snapshot: Snapshot?
+    @Published var ping: PingSummary?
+    @Published var tailscale: TailscaleStatus?
+    @Published var channel: ChannelKind = .wireguard
+    @Published var rttMs: Int?
     @Published var refreshed: Date?
     @Published var busy = false
     @Published var testing = false
@@ -95,10 +99,13 @@ import SwiftUI
         if hasLoonProbe && !primaryPaused && nodeFailures >= 3 {
             a.append("Local proxy node failed 3 consecutive probes")
         }
+        if let bad = ping?.targets.first(where: { $0.group == "CN" && ($0.last_loss ?? 0) >= 25 }) {
+            a.append("Return-route packet loss detected (\(bad.shortName) \(Int(bad.last_loss ?? 0))%)")
+        }
         return a
     }
 
-    func refresh(_ device: Device? = nil) async {
+    func refresh(_ device: Device? = nil, forceFresh: Bool = false) async {
         guard !busy else { return }
         if let d = device {
             guard fresh, snapshot?.verified == true,
@@ -110,7 +117,8 @@ import SwiftUI
         busy = true
         defer { busy = false }
         do {
-            let next = try await Connection.fetch(device)
+            let env = try await Connection.fetchEnvelope(device, fresh: forceFresh)
+            let next = env.snapshot
             rate = nil
             if let old = snapshot, next.now > old.now, next.uptime >= old.uptime,
                next.now - old.now < 50, next.rx >= old.rx, next.tx >= old.tx {
@@ -122,6 +130,10 @@ import SwiftUI
                 nodeFailures = 0
             }
             snapshot = next
+            if let p = env.ping { ping = p }
+            if let ts = env.tailscale { tailscale = ts }
+            channel = env.channel
+            rttMs = env.rttMs
             refreshed = Date()
             failed = false
             connectionsFailed = 0
@@ -174,7 +186,7 @@ import SwiftUI
                 last = Date()
                 await probe()
             }
-            try? await Task.sleep(for: .seconds(15))
+            try? await Task.sleep(for: .seconds(10))
         }
     }
 }

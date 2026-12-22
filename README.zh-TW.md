@@ -44,16 +44,17 @@ flowchart LR
         WG["wg0 (WireGuard)\n僅供帶外管理 · 禁轉發 / 禁 NAT"]
         SSHD["sshd (僅隧道內可達)\nadmin 全權金鑰 / panel 受限 ForceCommand"]
         Watch["svp-watch (每 60 秒)\n雙層 SHA-256 防竄改基線"]
-        Dash["選配：svp-dashboard\n127.0.0.1:8787\nTailscale Serve 身分白名單"]
+        Dash["選配：svp-dashboard\n127.0.0.1:8787 · 30s Ping 監控\nTailscale Serve 僅放行 TCP 443"]
     end
 
     ProxyApp -->|"VLESS + REALITY + Vision\n(IPv4 / IPv6 雙棧)"| P1 --> SB
     SB -->|"未認證 / 主動探測回落"| Nginx
     SB -.->|"僅統計各裝置累計位元組"| Meter
     AdminSSH -->|"IPv6 優先 / 3.5s 回退 IPv4"| P2 --> WG --> SSHD
-    MenuBar --> AdminSSH
+    MenuBar -->|"主通道：Tailscale HTTPS\n自動備援：WG + SSH"| Dash
+    MenuBar -.->|"WG 救援備援通道"| AdminSSH
     SSHD -->|"svp-panel (status / pause / resume)"| Watch
-    Browser -->|"Tailscale Serve HTTPS\n(停用 Funnel)"| Dash --> SSHD
+    Browser -->|"Tailscale Serve HTTPS\n(tailscale0 僅 443 · 停用 Funnel)"| Dash --> SSHD
 ```
 
 ---
@@ -78,11 +79,13 @@ flowchart LR
    - 同時支援 **IPv4 + IPv6 雙棧**與**純 IPv4** VPS，自動偵測主網卡（相容 `eth0`、`ens3`、`enp1s0` 等），支援 Ubuntu 22.04/24.04/26.04 與 Debian 12/13（`amd64` / `arm64`）。
    - 支援自訂 1–16 台裝置清單，每台裝置擁有獨立 `UUID` 與 `short_id`，可秒級單獨暫停/恢復或輪換金鑰。
    - 跨平台（macOS + Linux）免 Root 管理隧道 `client/wg-dualstack-proxy.py`：透過匿名記憶體管道 `/dev/fd/<n>` 傳遞 WireGuard 設定（不落盤暫存私鑰），自動 IPv6 優先、3.5 秒 SSH Banner 逾時無縫回退 IPv4。
-2. **選配模組 1：Tailscale 內網專屬 Web 控制台** — `dashboard/` + `scripts/enable-tailscale-dashboard.sh`
-   - 僅監聽 `127.0.0.1:8787`（記憶體上限鎖死 `64M`），透過 `tailscale serve` 提供內網 HTTPS（強制確認關閉 Funnel）。
-   - 後端強驗證 `Tailscale-User-Login` 信箱白名單 + `X-Svp-Action: 1` CSRF 標頭 + 同源 `Origin`，零外部 CDN，內建深淺色主題與 **`EN / 繁中`** 一鍵切換。
-3. **選配模組 2：macOS 原生選單列監控 App（`VPSMonitor`）** — `macos-menubar/`
-   - SwiftUI 原生選單列常駐工具（macOS 14+），提供月流量估算與官方帳單校準、安全巡檢狀態、macOS 本機通知與一鍵暫停/恢復裝置。
+2. **選配模組 1：Tailscale 內網專屬 Web 控制台（Bento v2）** — `dashboard/` + `scripts/enable-tailscale-dashboard.sh`
+   - 僅監聽 `127.0.0.1:8787`（記憶體上限鎖死 `64M`），經由 `tailscale serve` 提供內網 HTTPS，`nftables` 嚴格收斂 `tailscale0` **僅放行 TCP `443`**（強制關閉 Tailscale SSH 與 Funnel）。
+   - 內建每 30 秒回程多電信商 ICMP Ping 與封包遺失率監控（60 分鐘環形緩衝、互動式 SVG 折線圖與遺失長條，可透過 `SVP_PING_TARGETS_JSON` 自訂目標）、即時 RTT 顯示、雙色上下行配額條與可折疊系統/尾網/稽核抽屜。
+   - 後端強驗證 `Tailscale-User-Login` 信箱白名單（支援 `manifest.json` 與 `SVP_ALLOWED_TS_LOGINS` / `SVP_ALLOWED_TS_HOST` 環境變數覆寫）+ `X-Svp-Action: 1` CSRF 標頭 + 同源 `Origin`，零外部 CDN，內建深淺色主題與 **`EN / 繁中`** 一鍵切換。
+3. **選配模組 2：macOS 原生選單列監控 App（`VPSMonitor` v2）** — `macos-menubar/`
+   - SwiftUI 原生選單列常駐工具（macOS 14+），採 4 分頁緊湊 Bento 介面（`Overview` / `Routes` / `Traffic` / `Security`），支援 SwiftUI `Charts` 回程延遲與封包遺失曲線、Tailnet 拓撲徽章（`443 Only` / `Auto-Update`）、月流量官方帳單校準、安全巡檢通知與一鍵暫停/恢復裝置。
+   - 支援**雙通道自動容錯移轉**：於 `profile.json` 設定 `dashboardURL`（或 `SVP_DASHBOARD_URL`）後優先走私有 Tailscale Serve HTTPS，不可達時自動無縫退回 `WireGuard + SSH` 帶外救援通道。
 4. **AI Agent 託管守則** — [AGENTS.zh-TW.md](AGENTS.zh-TW.md)（[English](AGENTS.md)）
    - 可直接交給 Antigravity、Claude Code、Gemini CLI 或 Codex，在嚴格安全邊界內完成引導部署、日常巡檢、受控升級與故障排除。
 

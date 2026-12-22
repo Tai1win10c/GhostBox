@@ -59,14 +59,22 @@ import sys
 
 root = Path(".").resolve()
 skip = {".git", ".build", "dist", "__pycache__"}
-allowed_ipv4 = {"1.1.1.1", "223.5.5.5"}
+# Public DNS ping probe targets (Cloudflare, Alibaba, CT/CU/CM)
+allowed_ipv4 = {
+    "1.1.1.1",
+    "223.5.5.5",
+    "202.96.209.133",
+    "202.96.128.86",
+    "221.12.1.227",
+    "211.136.112.50",
+}
 allowed_email_domains = {"example.com", "users.noreply.github.com"}
 secret_rxs = [
     re.compile(r"BEGIN [A-Z0-9 ]*PRIVATE KEY"),
     re.compile(r"\b(?:gho|ghp|ghu|ghs)_[A-Za-z0-9]{20,}\b"),
     re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
     re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
-    re.compile(r"/Users/[A-Za-z0-9._-]+/"),
+    re.compile(r"/Users/(?!\[)[A-Za-z0-9._-]+/"),
     re.compile(r"\b[A-Za-z0-9._-]+@[^\s\"']+\.local\b", re.IGNORECASE),
 ]
 email_rx = re.compile(r"\b[A-Za-z0-9._%+-]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})\b")
